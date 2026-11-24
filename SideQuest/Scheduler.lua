@@ -4,7 +4,10 @@ local _, ns = ...
 
 local TICK = 10              -- seconds between checks
 local AFTER_COMBAT = 20      -- quiet seconds after combat before anything pops up
-local LOGIN_GRACE = 10 * 60  -- no timed popup in the first minutes after logging in
+local LOGIN_GRACE = 10 * 60  -- no timed popup in the first minutes after logging in or reloading
+local LOGIN_SETTLE = 30      -- the login popup waits this long after you're in the world
+local LOGIN_WINDOW = 10 * 60 -- and gives up if no quiet moment comes this soon
+local LOGIN_TESTS = 2        -- at most this many tests at login
 local RETRY = 10 * 60        -- a timed popup with nothing that fits tries again this much later
 local REOFFER = 30 * 60      -- a situational task offered and left alone waits this long
 
@@ -42,6 +45,15 @@ function ns.Tick()
     end
     if not ns.CanInterrupt() then return end
     local db = SideQuestDB
+    -- Logging on to a character: one or two quick tests once things settle, then the hourly rhythm.
+    if ns.loginAt and GetTime() >= ns.loginAt then
+        local tooLate = GetTime() - ns.loginAt > LOGIN_WINDOW
+        if not tooLate and not IsInInstance() and ns.Pop("login", nil, { max = LOGIN_TESTS, quickFirst = true }) then
+            db.dueAt = time() + NextGap()
+        end
+        ns.loginAt = nil
+        if ns.popup then return end
+    end
     if ns.Opt("opportunities") and ns.Pop("place", FreshSituational) then return end
     if time() < (db.dueAt or 0) then return end
     -- Inside an instance only situational tasks (those that asked for it) interrupt.
@@ -69,6 +81,11 @@ ns.WhenLoaded(function()
     local db = SideQuestDB
     db.dueAt = math.max(db.dueAt or 0, time() + LOGIN_GRACE)
     ns.ticker = C_Timer.NewTicker(TICK, ns.Tick)
+end)
+
+-- A real login (not a /reload) queues the login popup for when things settle.
+ns.On("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
+    if isInitialLogin and ns.Opt("loginTests") then ns.loginAt = GetTime() + LOGIN_SETTLE end
 end)
 
 -- ---- commands ----

@@ -52,7 +52,7 @@ function luaValue(v) {
   }
   return luaStr(v);
 }
-const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority"];
+const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick"];
 
 function tasksLua(q, now = Math.floor(Date.now() / 1000)) {
   const open = q.tasks.filter((t) => t.status === "open");

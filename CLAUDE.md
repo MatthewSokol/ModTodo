@@ -25,9 +25,10 @@ When a unit of work adds rows to an addon's release checklist, queue the ones th
 
 ```bash
 node ~/code/SideQuest/tools/queue.js add --addon <Folder> --step <row id> --text "<what to try, one sentence>" \
-  [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>]
+  [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>] [--quick]
 ```
 
 - `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
+- `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
 - `node ~/code/SideQuest/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
 - After the user plays: `node ~/code/SideQuest/tools/harvest.js --addon <Folder>`. Passed and proven rows can be ticked on the checklist; Failed is a Problem on that row; Wrong scenario means fix the task's needs and `add` it again.

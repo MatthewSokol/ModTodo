@@ -23,6 +23,15 @@ local DONE_TEXT = {
 
 local function Touch() lastTouch = GetTime() end
 
+-- The title says why it popped up now.
+function ns.PanelTitle(trigger, n)
+    local s = n == 1 and "" or "s"
+    if trigger == "login" then return string.format("Welcome back: %d quick test%s", n, s) end
+    if trigger == "timer" then return string.format("Some downtime? %d test%s to try", n, s) end
+    if trigger == "manual" then return string.format("%d test%s for right now", n, s) end
+    return string.format("While you're here: %d test%s", n, s) -- a window or place a test waited for
+end
+
 local function Tip(owner, text)
     owner:SetScript("OnEnter", function(self)
         Touch()
@@ -173,8 +182,7 @@ function Layout()
         y = y - h - 12
     end
     for i = #p.tasks + 1, #rows do rows[i]:Hide() end
-    title:SetText(open == 0 and "SideQuest: all done, thanks!" or
-        string.format("SideQuest: %d test%s for right now", open, open == 1 and "" or "s"))
+    title:SetText(open == 0 and "SideQuest: all done, thanks!" or ns.PanelTitle(p.trigger, open))
     panel:SetHeight(-y + PAD - 6)
 end
 

@@ -3,13 +3,14 @@
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
-//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1]
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick]
 //   node tools/queue.js list [--addon VendorFlip] [--all]
 //   node tools/queue.js remove --addon VendorFlip --step 2.2.3      (also: done, reopen)
 //   node tools/queue.js needs                                       (what --need accepts)
 //
 // --proof names the addon's SavedVariables table and the test-journal step id that proves the step;
 // with it the panel offers "Did it" and the journal can close the task by itself. Without it: "Passed".
+// --quick marks a test that takes under a minute: the login popup offers those first.
 const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
 
 function parse(argv) {
@@ -18,7 +19,7 @@ function parse(argv) {
     const a = argv[i];
     if (!a.startsWith("--")) { o._.push(a); continue; }
     const k = a.slice(2);
-    if (k === "all" || k === "no-sync") { o[k] = true; continue; }
+    if (k === "all" || k === "no-sync" || k === "quick") { o[k] = true; continue; }
     const v = argv[++i];
     if (v === undefined) fail(`--${k} needs a value`);
     if (k === "need") o.need.push(v); else o[k] = v;
@@ -66,6 +67,7 @@ if (cmd === "add") {
     t.proof = { sv, step };
   } else delete t.proof;
   if (o.priority) t.priority = Number(o.priority); else delete t.priority;
+  if (o.quick) t.quick = true; else delete t.quick;
   if (o.build) t.build = o.build;
   const rev = revOf(t);
   // a changed task is a new task: fresh answers, and only journal entries from now on prove it
@@ -84,7 +86,7 @@ if (cmd === "add") {
   const rows = q.tasks.filter((t) => (!o.addon || t.addon === o.addon) && (o.all || t.status === "open"));
   for (const t of rows) {
     const needs = Object.entries(t.needs || {}).map(([k, v]) => (v === true ? k : `${k}=${v}`)).join(" ");
-    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.text}${needs ? `  [${needs}]` : ""}`);
+    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.quick ? "quick " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
   }
   console.log(`${rows.length} task${rows.length === 1 ? "" : "s"}`);
 } else if (cmd === "needs") {

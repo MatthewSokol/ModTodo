@@ -27,7 +27,8 @@ end
 
 local GAPS = {
     { value = "30-60", text = "30 to 60 minutes", tip = "Often: good for long test sessions." },
-    { value = "60-120", text = "1 to 2 hours", tip = "The default: a test break now and then." },
+    { value = "50-70", text = "About an hour", tip = "The default: a short test break every hour or so." },
+    { value = "60-120", text = "1 to 2 hours", tip = "A test break now and then." },
     { value = "90-180", text = "1.5 to 3 hours", tip = "Rarely." },
     { value = "120-240", text = "2 to 4 hours", tip = "Very rarely. Opened windows and places still offer their tests." },
 }
@@ -116,6 +117,7 @@ local function Build()
         return t
     end, function() return ns.Opt("fadeMin") end, function(v) ns.SetOpt("fadeMin", v) end)
 
+    Check("loginTests", "One or two quick tests when I log in", "When you log on to a character (not on /reload), offer up to two quick tests once you've settled in, then fall into the timed rhythm.")
     Check("opportunities", "Offer tests when the moment comes", "When you open a mailbox, the auction house, a vendor, the bank or a trainer, or reach a zone or instance a test waits for, offer those tests right away instead of waiting for the timer.")
     Check("sound", "Play a sound when tests pop up", "A quiet page-turn sound.")
 

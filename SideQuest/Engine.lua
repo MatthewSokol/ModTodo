@@ -154,14 +154,22 @@ end
 
 -- ---- popups ----
 -- Offer the best-fitting batch. filter narrows the tasks (an opened mailbox offers mail tasks only).
-function ns.Pop(trigger, filter)
+-- opts.max caps the batch; opts.quickFirst puts tasks marked quick ahead of the rest (the login popup).
+function ns.Pop(trigger, filter, opts)
     if ns.popup then return false end
+    opts = opts or {}
     local ctx = ns.Snapshot(trigger)
     local bucket = ns.Bucket(ctx)
     local list = ns.Candidates(ctx, filter)
     if #list == 0 then return false end
+    if opts.quickFirst then
+        local quick, rest = {}, {}
+        for _, c in ipairs(list) do table.insert(c.task.quick and quick or rest, c) end
+        for _, c in ipairs(rest) do quick[#quick + 1] = c end
+        list = quick
+    end
     local picked = {}
-    for i = 1, math.min(ns.BatchSize(bucket), #list) do
+    for i = 1, math.min(ns.BatchSize(bucket), opts.max or 5, #list) do
         local task = list[i].task
         local s = ns.State(task)
         s.shown, s.lastShown = s.shown + 1, time()
