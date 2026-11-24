@@ -52,7 +52,14 @@ test("harvest prints answers once and marks the queue", () => {
   assert.match(out, /2\.2\.1\s+passed .*resting, MAGE 40, Somewhere, open: mail/);
   assert.match(out, /note: not now/);
   assert.match(out, /rest 2\.4 \(3 popups\)/);
-  assert.match(run("harvest.js"), /No new answers/);
+  // a run without --addon is a report: the addon's own run still sees everything, once
+  assert.match(run("harvest.js"), /2\.2\.1\s+passed/);
+  assert.match(run("harvest.js", "--addon", "AddonA"), /2\.2\.1\s+passed/);
+  assert.match(run("harvest.js", "--addon", "AddonA"), /No new answers for AddonA/);
+  assert.match(run("harvest.js", "--addon", "AddonA", "--all"), /2\.2\.1\s+passed/);
+  // another addon's reads don't touch AddonA's
+  run("harvest.js", "--addon", "AddonB");
+  assert.match(run("harvest.js"), /2\.2\.1\s+passed/);
   assert.match(run("queue.js", "list", "--all"), /done\s+AddonA\/2\.2\.1/);
   assert.doesNotMatch(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /2\.2\.1/);
 });

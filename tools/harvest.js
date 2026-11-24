@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // Reads what SideQuest saved (at logout or /reload) and prints the answers, per addon. Read-only on the
-// game's files, safe any time. Answers already seen are skipped unless --all.
+// game's files, safe any time.
 //
-//   node tools/harvest.js [--addon VendorFlip] [--all] [--json] [--sv <path to SideQuest.lua>]
+//   node tools/harvest.js --addon VendorFlip [--all] [--json]   new answers for that addon, then remembered as read
+//   node tools/harvest.js [--sv <path to SideQuest.lua>]         every addon's answers, a report only: nothing is
+//                                                                marked read, so each addon's session still sees its own
+//
+// What's been read is kept per addon, so one addon's session never hides another addon's answers.
+// --all shows that addon's answers again, read or not.
 //
 // It also marks the queue: passed and proven tasks become done, failed ones failed, so the next Tasks.lua
 // leaves them out. Requeue a fixed task (queue.js add with new text, or reopen) for a re-test.
@@ -31,7 +36,14 @@ function files() {
   return out;
 }
 
-const seen = new Set(fs.existsSync(SEEN) && !flag("all") ? JSON.parse(fs.readFileSync(SEEN, "utf8")) : []);
+// { addon: [keys read] }. An older single list (before per-addon tracking) is dropped: it could hide answers.
+const addon = opt("addon");
+let seenByAddon = {};
+try {
+  const raw = JSON.parse(fs.readFileSync(SEEN, "utf8"));
+  if (raw && !Array.isArray(raw)) seenByAddon = raw;
+} catch { /* none yet */ }
+const seen = new Set(addon && !flag("all") ? seenByAddon[addon] || [] : []);
 const key = (r) => `${r.t}|${r.id}|${r.answer}`;
 const results = [];
 const learned = [];
@@ -78,8 +90,10 @@ for (const r of results) {
   if (done || failed) { t.status = done ? "done" : "failed"; t.answeredAt = r.t; marked++; }
 }
 if (marked && !opt("sv")) { writeQueue(q); buildTasks(() => {}); }
-if (!flag("all") && !opt("sv")) {
+if (addon && !opt("sv")) {
   fs.mkdirSync(DATA, { recursive: true });
-  for (const r of results) seen.add(key(r));
-  fs.writeFileSync(SEEN, JSON.stringify([...seen]));
+  const read = new Set(seenByAddon[addon] || []);
+  for (const r of results) read.add(key(r));
+  seenByAddon[addon] = [...read];
+  fs.writeFileSync(SEEN, JSON.stringify(seenByAddon));
 }
