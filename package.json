@@ -1,0 +1,24 @@
+{
+  "name": "sidequest",
+  "version": "1.0.0",
+  "description": "A private, in-game to-do list of addon tests. It waits for moments when you're naturally free or in the right place, then offers one to five tests that fit that moment: \"you just opened a mailbox, try mailing a stack\", or \"you're on your mage out in the wild, try conjuring\".",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MatthewSokol/SideQuest.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/MatthewSokol/SideQuest/issues"
+  },
+  "homepage": "https://github.com/MatthewSokol/SideQuest#readme",
+  "devDependencies": {
+    "fengari": "^0.1.5"
+  }
+}
