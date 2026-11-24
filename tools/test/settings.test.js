@@ -1,7 +1,7 @@
 // The settings and export windows.
 const test = require("node:test");
 const assert = require("node:assert");
-const { popped } = require("./panel.test.js");
+const { popped } = require("./popped.js");
 
 test("settings and export windows open", () => {
   const g = popped();
