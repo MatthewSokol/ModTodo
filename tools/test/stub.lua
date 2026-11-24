@@ -1,0 +1,91 @@
+-- A tiny stand-in for the WoW API, enough to load SideQuest's files and run their logic outside the game.
+-- Tests change `wow` (the fake world) and call `fire(event, ...)` to deliver events.
+unpack = unpack or table.unpack
+wow = {
+    now = 1000, epoch = 1764000000, class = "MAGE", level = 40, faction = "Alliance", zone = "Stormwind City",
+    subzone = "Trade District", mapID = 1453, resting = true, instance = "none", raid = false, group = false,
+    mounted = false, dead = false, taxi = false, combat = false, items = {}, spells = {}, loaded = { SideQuest = true },
+    printed = {}, timers = {},
+}
+
+local frames = {}
+local Frame = {}
+Frame.__index = function(_, k) return Frame[k] or function() end end
+function Frame:RegisterEvent(e)
+    if e:find("^GUILDBANK") then error("unknown event " .. e) end -- like a client without guild banks
+    self.events[e] = true
+end
+function Frame:SetScript(name, fn) self.scripts[name] = fn end
+function Frame:GetScript(name) return self.scripts[name] end
+function Frame:Show() self.shown = true end
+function Frame:Hide() self.shown = false end
+function Frame:IsShown() return self.shown end
+function Frame:SetShown(v) self.shown = v and true or false end
+function Frame:IsVisible() return self.shown end
+function Frame:GetWidth() return self.width or 100 end
+function Frame:GetHeight() return self.height or 20 end
+function Frame:SetWidth(w) self.width = w end
+function Frame:SetHeight(h) self.height = h end
+function Frame:SetSize(w, h) self.width, self.height = w, h end
+function Frame:GetStringHeight() return 14 end
+function Frame:SetText(t) self.text = t end
+function Frame:GetText() return self.text end
+function Frame:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+function Frame:CreateFontString() return CreateFrame("FontString") end
+function Frame:CreateTexture() return CreateFrame("Texture") end
+function Frame:GetChecked() return self.checked end
+function Frame:SetChecked(v) self.checked = v end
+function Frame:GetValue() return self.value end
+function Frame:SetValue(v) self.value = v; local f = self.scripts.OnValueChanged; if f then f(self, v) end end
+function Frame:Click() local f = self.scripts.OnClick; if f then f(self, "LeftButton") end end
+
+function CreateFrame(kind, name, parent)
+    local f = setmetatable({ kind = kind, events = {}, scripts = {}, shown = true, parent = parent }, Frame)
+    frames[#frames + 1] = f
+    if name then _G[name] = f end
+    return f
+end
+function fire(event, ...)
+    for _, f in ipairs(frames) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+
+UIParent = CreateFrame("Frame")
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) wow.printed[#wow.printed + 1] = m end }
+SlashCmdList = {}
+C_AddOns = {
+    GetAddOnMetadata = function(_, k) if k == "Version" then return "v0.0.0-1-gtest" end end,
+    IsAddOnLoaded = function(a) return wow.loaded[a] and true or false end,
+}
+C_Timer = {
+    After = function(s, fn) wow.timers[#wow.timers + 1] = { at = wow.now + s, fn = fn } end,
+    NewTicker = function(s, fn) local t = { every = s, fn = fn, Cancel = function(self) self.cancelled = true end }; wow.ticker = t; return t end,
+}
+C_Map = { GetBestMapForUnit = function() return wow.mapID end }
+function GetTime() return wow.now end
+function time() return wow.epoch + wow.now end
+function date(fmt, t) return os.date(fmt, t) end
+function UnitClass() return "Mage", wow.class end
+function UnitLevel() return wow.level end
+function UnitFactionGroup() return wow.faction end
+function UnitIsDeadOrGhost() return wow.dead end
+function UnitOnTaxi() return wow.taxi end
+function UnitAffectingCombat() return wow.combat end
+function InCombatLockdown() return wow.combat end
+function GetRealZoneText() return wow.zone end
+function GetSubZoneText() return wow.subzone end
+function IsResting() return wow.resting end
+function IsInInstance() return wow.instance ~= "none", wow.instance end
+function IsInRaid() return wow.raid end
+function IsInGroup() return wow.group or wow.raid end
+function GetNumGroupMembers() return 0 end
+function IsMounted() return wow.mounted end
+function GetItemCount(id) return wow.items[id] or 0 end
+function IsPlayerSpell(id) return wow.spells[id] or false end
+function GetMoney() return 0 end
+function PlaySound() end
+function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+function ChatEdit_GetActiveWindow() return wow.typing end
+SOUNDKIT = {}
+math.random = function(a, b) if a and b then return a end return 0 end -- deterministic gaps: always the minimum
