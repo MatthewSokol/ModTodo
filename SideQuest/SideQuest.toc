@@ -12,4 +12,5 @@ Context.lua
 Engine.lua
 Scheduler.lua
 Panel.lua
+Settings.lua
 Tests.lua
