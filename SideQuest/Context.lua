@@ -58,6 +58,7 @@ function ns.Snapshot(trigger)
         frames = table.concat(frames, ","),
         sinceCombat = ns.inCombat and 0 or math.floor(GetTime() - ns.lastCombatEnd),
         sinceLogin = math.floor(GetTime() - ns.loginTime),
+        activity = ns.Activity and select(2, ns.Activity()) or nil, -- "fishing", "casting", ...
         trigger = trigger,
     }
 end

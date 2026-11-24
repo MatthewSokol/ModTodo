@@ -11,7 +11,28 @@ local LOGIN_TESTS = 2        -- at most this many tests at login
 local RETRY = 10 * 60        -- a timed popup with nothing that fits tries again this much later
 local REOFFER = 30 * 60      -- a situational task offered and left alone waits this long
 
--- Is now a good moment to interrupt? Returns ok, and why not.
+-- What you're doing with your hands: "busy" (don't interrupt), "semi" (a light interruption is fine) or nil,
+-- and a word for it. Plain fishing is downtime; fishing with a lure on the pole is focused fishing.
+local function FishingName()
+    if C_Spell and C_Spell.GetSpellInfo then
+        local info = C_Spell.GetSpellInfo(7620)
+        return info and info.name
+    end
+    return GetSpellInfo and GetSpellInfo(7620)
+end
+function ns.Activity()
+    if UnitCastingInfo and UnitCastingInfo("player") then return "busy", "casting" end
+    local channel = UnitChannelInfo and UnitChannelInfo("player")
+    if not channel then return nil end
+    if channel == FishingName() then
+        if GetWeaponEnchantInfo and GetWeaponEnchantInfo() then return "busy", "fishing with a lure" end
+        return "semi", "fishing"
+    end
+    return "busy", "channeling"
+end
+
+-- Is now a good moment to interrupt? Returns ok, why not, and whether only a light interruption fits
+-- (then a popup shows a single test, quick ones first).
 function ns.CanInterrupt()
     if ns.inCombat or InCombatLockdown() or UnitAffectingCombat("player") then return false, "in combat" end
     if GetTime() - ns.lastCombatEnd < AFTER_COMBAT then return false, "just out of combat" end
@@ -20,8 +41,12 @@ function ns.CanInterrupt()
     if (CinematicFrame and CinematicFrame:IsShown()) or (MovieFrame and MovieFrame:IsShown()) then return false, "cutscene" end
     if IsEncounterInProgress and IsEncounterInProgress() then return false, "boss fight" end
     if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return false, "typing" end
-    return true
+    local activity, what = ns.Activity()
+    if activity == "busy" then return false, what end
+    return true, nil, activity == "semi"
 end
+
+local SEMI = { max = 1, quickFirst = true, noLearn = true } -- a one-test popup says nothing about batch size
 
 local function NextGap()
     local lo, hi = ns.Opt("gapMin"), ns.Opt("gapMax")
@@ -43,22 +68,24 @@ function ns.Tick()
         if ns.PanelResume then ns.PanelResume() end -- back after combat, once things are quiet
         return
     end
-    if not ns.CanInterrupt() then return end
+    local ok, _, semi = ns.CanInterrupt()
+    if not ok then return end
+    local light = semi and SEMI or nil
     local db = SideQuestDB
     -- Logging on to a character: one or two quick tests once things settle, then the hourly rhythm.
     if ns.loginAt and GetTime() >= ns.loginAt then
         local tooLate = GetTime() - ns.loginAt > LOGIN_WINDOW
-        if not tooLate and not IsInInstance() and ns.Pop("login", nil, { max = LOGIN_TESTS, quickFirst = true }) then
+        if not tooLate and not IsInInstance() and ns.Pop("login", nil, light or { max = LOGIN_TESTS, quickFirst = true }) then
             db.dueAt = time() + NextGap()
         end
         ns.loginAt = nil
         if ns.popup then return end
     end
-    if ns.Opt("opportunities") and ns.Pop("place", FreshSituational) then return end
+    if ns.Opt("opportunities") and ns.Pop("place", FreshSituational, light) then return end
     if time() < (db.dueAt or 0) then return end
     -- Inside an instance only situational tasks (those that asked for it) interrupt.
     local inInstance = IsInInstance()
-    if not inInstance and ns.Pop("timer") then
+    if not inInstance and ns.Pop("timer", nil, light) then
         db.dueAt = time() + NextGap()
     else
         db.dueAt = time() + RETRY

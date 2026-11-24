@@ -175,7 +175,7 @@ function ns.Pop(trigger, filter, opts)
         s.shown, s.lastShown = s.shown + 1, time()
         picked[#picked + 1] = task
     end
-    ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {} }
+    ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {}, noLearn = opts.noLearn }
     ns.Log("basic", string.format("%d test%s for you (%s).", #picked, #picked == 1 and "" or "s", trigger))
     if ns.ShowPanel then ns.ShowPanel(ns.popup) end
     return true
@@ -186,6 +186,7 @@ function ns.PopupDone()
     local p = ns.popup
     if not p then return end
     ns.popup = nil
+    if p.noLearn then return end
     local quick = (GetTime() - p.shownAt) < 120
     ns.Learn(p.bucket, #p.tasks, p.answered, quick)
 end

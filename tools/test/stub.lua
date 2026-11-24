@@ -101,3 +101,7 @@ function UIDropDownMenu_SetText(dd, t) dd.text = t end
 function UIDropDownMenu_CreateInfo() return {} end
 function UIDropDownMenu_AddButton(info) end
 function CloseDropDownMenus() end
+function UnitCastingInfo() return wow.cast end
+function UnitChannelInfo() return wow.channel end
+function GetWeaponEnchantInfo() return wow.lure or false end
+function GetSpellInfo(id) if id == 7620 then return "Fishing" end end
