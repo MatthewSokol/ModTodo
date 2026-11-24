@@ -1,0 +1,58 @@
+// The desktop tools: queue -> Tasks.lua -> the game sees it; SavedVariables -> harvest.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const TOOLS = path.join(__dirname, "..");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sidequest-"));
+const wow = path.join(tmp, "wow");
+const addonDir = path.join(wow, "_forever_", "Interface", "AddOns", "SideQuest");
+const svDir = path.join(wow, "_forever_", "WTF", "Account", "ACCOUNT1", "SavedVariables");
+fs.mkdirSync(addonDir, { recursive: true });
+fs.mkdirSync(svDir, { recursive: true });
+const env = { ...process.env, SIDEQUEST_DATA: path.join(tmp, "data"), WOW_ROOT: wow };
+const run = (tool, ...a) => execFileSync(process.execPath, [path.join(TOOLS, tool), ...a], { env, encoding: "utf8" });
+const repoTasks = path.join(TOOLS, "..", "SideQuest", "Tasks.lua");
+const before = fs.existsSync(repoTasks) ? fs.readFileSync(repoTasks) : null;
+test.after(() => { if (before) fs.writeFileSync(repoTasks, before); else fs.rmSync(repoTasks, { force: true }); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test("queue add writes Tasks.lua the addon can load", () => {
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.2.1", "--text", 'Mail a "stack" | anywhere', "--need", "frame=mail", "--need", "class=mage");
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.2.2", "--text", "Watch it work", "--proof", "AddonADB:acc-x", "--need", "wild");
+  const lua = fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8");
+  assert.match(lua, /class = "MAGE"/);
+  assert.match(lua, /\|\| anywhere/);
+  const { load } = require("./lua.js");
+  const g = load({ tasks: lua });
+  assert.strictEqual(g.lua(`local t = NS.Tasks(); return #t .. " " .. t[1].text .. " " .. t[2].proof.sv .. " " .. tostring(t[2].needs.wild)`),
+    '2 Mail a "stack" || anywhere AddonADB true');
+  assert.match(run("queue.js", "list"), /2 tasks/);
+});
+
+test("queue rejects unknown needs and frames", () => {
+  assert.throws(() => run("queue.js", "add", "--addon", "A", "--step", "1", "--text", "x", "--need", "near=mailbox"), /unknown/);
+  assert.throws(() => run("queue.js", "add", "--addon", "A", "--step", "1", "--text", "x", "--need", "frame=postbox"));
+});
+
+test("harvest prints answers once and marks the queue", () => {
+  const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
+  const rev = q.tasks.find((t) => t.id === "AddonA/2.2.1").rev;
+  fs.writeFileSync(path.join(svDir, "SideQuest.lua"), `SideQuestDB = {
+    ["results"] = {
+      { ["id"] = "AddonA/2.2.1", ["addon"] = "AddonA", ["step"] = "2.2.1", ["rev"] = "${rev}", ["answer"] = "passed", ["t"] = 1764000000,
+        ["ctx"] = { ["class"] = "MAGE", ["level"] = 40, ["rest"] = true, ["instance"] = "none", ["zone"] = "Somewhere", ["frames"] = "mail" } },
+      { ["id"] = "AddonA/2.2.2", ["addon"] = "AddonA", ["step"] = "2.2.2", ["rev"] = "old", ["answer"] = "wrong", ["note"] = "not now", ["t"] = 1764000100, ["ctx"] = {} },
+    },
+    ["learn"] = { ["rest"] = { ["avg"] = 2.4, ["n"] = 3 } },
+  }`);
+  const out = run("harvest.js");
+  assert.match(out, /2\.2\.1\s+passed .*resting, MAGE 40, Somewhere, open: mail/);
+  assert.match(out, /note: not now/);
+  assert.match(out, /rest 2\.4 \(3 popups\)/);
+  assert.match(run("harvest.js"), /No new answers/);
+  assert.match(run("queue.js", "list", "--all"), /done\s+AddonA\/2\.2\.1/);
+  assert.doesNotMatch(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /2\.2\.1/);
+});

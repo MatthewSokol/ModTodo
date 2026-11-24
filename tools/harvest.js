@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+// Reads what SideQuest saved (at logout or /reload) and prints the answers, per addon. Read-only on the
+// game's files, safe any time. Answers already seen are skipped unless --all.
+//
+//   node tools/harvest.js [--addon VendorFlip] [--all] [--json] [--sv <path to SideQuest.lua>]
+//
+// It also marks the queue: passed and proven tasks become done, failed ones failed, so the next Tasks.lua
+// leaves them out. Requeue a fixed task (queue.js add with new text, or reopen) for a re-test.
+const fs = require("fs");
+const path = require("path");
+const { load, arr } = require("./sv.js");
+const { DATA, readQueue, writeQueue, clients, buildTasks } = require("./store.js");
+
+const args = process.argv.slice(2);
+const flag = (k) => args.includes("--" + k);
+const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
+const SEEN = path.join(DATA, "harvested.json");
+
+// Every account's SideQuest.lua across the installed clients (or the one given).
+function files() {
+  if (opt("sv")) return [opt("sv")];
+  const out = [];
+  for (const c of clients()) {
+    const acc = path.join(c, "WTF", "Account");
+    if (!fs.existsSync(acc)) continue;
+    for (const a of fs.readdirSync(acc)) {
+      const p = path.join(acc, a, "SavedVariables", "SideQuest.lua");
+      if (fs.existsSync(p)) out.push(p);
+    }
+  }
+  return out;
+}
+
+const seen = new Set(fs.existsSync(SEEN) && !flag("all") ? JSON.parse(fs.readFileSync(SEEN, "utf8")) : []);
+const key = (r) => `${r.t}|${r.id}|${r.answer}`;
+const results = [];
+const learned = [];
+for (const f of files()) {
+  const db = load(f).SideQuestDB;
+  if (!db) continue;
+  for (const r of arr(db.results)) if (!seen.has(key(r)) && (!opt("addon") || r.addon === opt("addon"))) results.push(r);
+  if (db.learn) learned.push(db.learn);
+}
+results.sort((a, b) => a.t - b.t);
+
+if (flag("json")) {
+  console.log(JSON.stringify(results, null, 2));
+} else {
+  const when = (t) => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ");
+  const where = (c = {}) => [c.instance && c.instance !== "none" ? c.instance : c.rest ? "resting" : "field",
+    `${c.class || "?"} ${c.level || "?"}`, c.zone, c.subzone, c.frames && `open: ${c.frames}`, c.mounted && "mounted",
+    c.group && c.group !== "solo" && c.group].filter(Boolean).join(", ");
+  const byAddon = {};
+  for (const r of results) (byAddon[r.addon || "?"] ||= []).push(r);
+  for (const [addon, rs] of Object.entries(byAddon)) {
+    console.log(addon);
+    for (const r of rs) {
+      const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer;
+      console.log(`  ${String(r.step).padEnd(10)} ${(tag + (r.auto ? " auto" : "")).padEnd(22)} ${when(r.t)}  ${where(r.ctx)}` +
+        (r.secs !== undefined ? `  ${r.secs}s` : "") + (r.note ? `\n             note: ${r.note}` : ""));
+    }
+  }
+  if (!results.length) console.log("No new answers" + (opt("addon") ? ` for ${opt("addon")}` : "") + ".");
+  for (const l of learned) {
+    const parts = Object.entries(l).map(([b, v]) => `${b} ${Number(v.avg).toFixed(1)} (${v.n} popups)`);
+    if (parts.length) console.log("Learned tests per popup: " + parts.join(", "));
+  }
+}
+
+// Mark the queue and remember what was shown.
+const q = readQueue();
+let marked = 0;
+for (const r of results) {
+  const t = q.tasks.find((x) => x.id === r.id && x.rev === r.rev);
+  if (!t || t.status !== "open") continue;
+  const done = r.answer === "passed" || (r.answer === "did" && r.proven);
+  const failed = r.answer === "failed" || (r.answer === "did" && r.journalFailed);
+  if (done || failed) { t.status = done ? "done" : "failed"; t.answeredAt = r.t; marked++; }
+}
+if (marked && !opt("sv")) { writeQueue(q); buildTasks(() => {}); }
+if (!flag("all") && !opt("sv")) {
+  fs.mkdirSync(DATA, { recursive: true });
+  for (const r of results) seen.add(key(r));
+  fs.writeFileSync(SEEN, JSON.stringify([...seen]));
+}

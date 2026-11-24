@@ -18,3 +18,16 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 - `tools/build-tasks.js` writes `SideQuest/Tasks.lua` (git-ignored) and copies it into every installed SideQuest folder. Safe while the game runs.
 - `tools/harvest.js` reads `SideQuestDB` from SavedVariables (written at logout or reload) and prints results per addon. Read-only, safe any time.
 - Privacy: results hold zone, class and level, never character, realm or player names. Don't add any.
+
+## Queueing tests from another addon's session
+
+When a unit of work adds rows to an addon's release checklist, queue the ones that can be tried while playing:
+
+```bash
+node ~/code/SideQuest/tools/queue.js add --addon <Folder> --step <row id> --text "<what to try, one sentence>" \
+  [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>]
+```
+
+- `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
+- `node ~/code/SideQuest/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
+- After the user plays: `node ~/code/SideQuest/tools/harvest.js --addon <Folder>`. Passed and proven rows can be ticked on the checklist; Failed is a Problem on that row; Wrong scenario means fix the task's needs and `add` it again.

@@ -9,7 +9,9 @@
   },
   "versionFiles": [],
   "stages": {
-    "setup": [],
+    "setup": [
+      "npm ci"
+    ],
     "check": [
       "node \"{skills}/wow-mod-dev/scripts/check-brackets.js\" SideQuest"
     ],
@@ -17,6 +19,7 @@
       "node --test tools/test/"
     ],
     "tryout": [
+      "node tools/build-tasks.js",
       "node \"{skills}/wow-mod-dev/scripts/install.js\" SideQuest"
     ],
     "verify": [

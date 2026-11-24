@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// The SideQuest queue: tests from any addon's checklist, waiting for a natural moment in game.
+// Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
+//
+//   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1]
+//   node tools/queue.js list [--addon VendorFlip] [--all]
+//   node tools/queue.js remove --addon VendorFlip --step 2.2.3      (also: done, reopen)
+//   node tools/queue.js needs                                       (what --need accepts)
+//
+// --proof names the addon's SavedVariables table and the test-journal step id that proves the step;
+// with it the panel offers "Did it" and the journal can close the task by itself. Without it: "Passed".
+const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
+
+function parse(argv) {
+  const o = { _: [], need: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith("--")) { o._.push(a); continue; }
+    const k = a.slice(2);
+    if (k === "all" || k === "no-sync") { o[k] = true; continue; }
+    const v = argv[++i];
+    if (v === undefined) fail(`--${k} needs a value`);
+    if (k === "need") o.need.push(v); else o[k] = v;
+  }
+  return o;
+}
+function fail(msg) { console.error(msg); process.exit(2); }
+
+function parseNeeds(list) {
+  const needs = {};
+  for (const n of list) {
+    const m = /^([a-z]+)(?:=(.*))?$/.exec(n);
+    if (!m) fail(`--need ${n}: write key=value, or just key for true`);
+    const [, key, raw] = m;
+    if (!NEEDS.includes(key)) fail(`--need ${key}: unknown. Known: ${NEEDS.join(", ")}`);
+    let v = raw === undefined || raw === "true" ? true : raw === "false" ? false : raw;
+    if (key === "class" || key === "faction") v = String(v).toUpperCase();
+    if (key === "faction") v = v[0] + v.slice(1).toLowerCase();
+    if (key === "frame") for (const f of String(v).split(",")) if (!FRAMES.includes(f.trim())) fail(`frame ${f}: known frames are ${FRAMES.join(", ")}`);
+    needs[key] = v;
+  }
+  return needs;
+}
+
+function find(q, o) {
+  if (!o.addon || !o.step) fail("--addon and --step are required");
+  return q.tasks.find((t) => t.id === `${o.addon}/${o.step}`);
+}
+
+const now = () => Math.floor(Date.now() / 1000);
+const o = parse(process.argv.slice(2));
+const cmd = o._[0];
+const q = readQueue();
+let changed = false;
+
+if (cmd === "add") {
+  if (!o.text) fail("--text is required: what to try, in a sentence");
+  const existing = find(q, o);
+  const t = existing || { id: `${o.addon}/${o.step}`, addon: o.addon, step: o.step };
+  t.text = o.text;
+  t.needs = parseNeeds(o.need);
+  if (o.proof) {
+    const [sv, step] = o.proof.split(":");
+    if (!sv || !step) fail("--proof is SavedVariablesName:journalStepId");
+    t.proof = { sv, step };
+  } else delete t.proof;
+  if (o.priority) t.priority = Number(o.priority); else delete t.priority;
+  if (o.build) t.build = o.build;
+  const rev = revOf(t);
+  // a changed task is a new task: fresh answers, and only journal entries from now on prove it
+  if (t.rev !== rev || t.status !== "open") { t.rev = rev; t.added = now(); t.status = "open"; }
+  if (!existing) q.tasks.push(t);
+  changed = true;
+  console.log(`${existing ? "updated" : "added"} ${t.id} (rev ${t.rev})`);
+} else if (cmd === "remove" || cmd === "done" || cmd === "reopen") {
+  const t = find(q, o);
+  if (!t) fail(`no task ${o.addon}/${o.step}`);
+  t.status = { remove: "removed", done: "done", reopen: "open" }[cmd];
+  if (cmd === "reopen") t.added = now();
+  changed = true;
+  console.log(`${t.id}: ${t.status}`);
+} else if (cmd === "list") {
+  const rows = q.tasks.filter((t) => (!o.addon || t.addon === o.addon) && (o.all || t.status === "open"));
+  for (const t of rows) {
+    const needs = Object.entries(t.needs || {}).map(([k, v]) => (v === true ? k : `${k}=${v}`)).join(" ");
+    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.text}${needs ? `  [${needs}]` : ""}`);
+  }
+  console.log(`${rows.length} task${rows.length === 1 ? "" : "s"}`);
+} else if (cmd === "needs") {
+  console.log("--need keys: " + NEEDS.join(", "));
+  console.log("frame values: " + FRAMES.join(", "));
+  console.log("examples: class=MAGE  level=20-60  wild  rest  reload  instance=raid  zone=Blackwing Lair  item=6948:1  spell=587  group=party");
+} else if (cmd === "sync") {
+  changed = true;
+} else {
+  console.log("usage: queue.js add|list|remove|done|reopen|needs|sync (see the top of tools/queue.js)");
+  process.exit(cmd ? 2 : 0);
+}
+
+if (changed) {
+  if (cmd !== "sync") writeQueue(q);
+  if (!o["no-sync"]) buildTasks();
+}
