@@ -1,0 +1,54 @@
+{
+  "$doc": "dev-routine pipeline. Stages run in the repo root (prep: in a clean checkout of the candidate). Placeholders: {skill} {skills} {root} {version} {out}.",
+  "type": "wow-addon",
+  "mode": "github",
+  "tags": {
+    "candidate": "candidate/v{version}",
+    "pushCandidate": false,
+    "release": "v{version}"
+  },
+  "versionFiles": [],
+  "stages": {
+    "setup": [],
+    "check": [
+      "node \"{skills}/wow-mod-dev/scripts/check-brackets.js\" SideQuest"
+    ],
+    "test": [
+      "node --test tools/test/"
+    ],
+    "tryout": [
+      "node \"{skills}/wow-mod-dev/scripts/install.js\" SideQuest"
+    ],
+    "verify": [
+      "node \"{skills}/wow-mod-dev/scripts/install.js\" --verify SideQuest"
+    ],
+    "changeTests": [
+      "node --test tools/test/"
+    ],
+    "package": [],
+    "verifyPackage": []
+  },
+  "artifacts": [],
+  "deploy": [
+    {
+      "title": "Push the release tag",
+      "run": "git push origin {tag}",
+      "mode": "github",
+      "note": "Private addon: no public upload."
+    },
+    {
+      "title": "Send the zip to helpers",
+      "manual": "Send {artifacts} only to the people helping test. Never upload it to CurseForge, Wago or WoWInterface."
+    }
+  ],
+  "intake": [
+    {
+      "name": "GitHub issues and comments",
+      "kind": "github"
+    },
+    {
+      "name": "Backlog",
+      "kind": "backlog"
+    }
+  ]
+}
