@@ -1,0 +1,12 @@
+## Interface: 16001, 11509
+## Title: SideQuest
+## Notes: Private: offers your addon tests at natural moments while you play.
+## Author: MatthewSokol
+## Version: @project-version@
+## SavedVariables: SideQuestDB
+## IconTexture: Interface\AddOns\SideQuest\Icon
+## X-License: MIT
+
+Core.lua
+Context.lua
+Tests.lua
