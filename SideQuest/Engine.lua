@@ -130,6 +130,32 @@ function ns.Answer(task, answer, note)
         if answer ~= "bad" then p.answered = p.answered + 1 end
     end
     ns.Log("verbose", task.id .. ": " .. ns.ANSWERS[answer])
+    ns.CheckAddonDone(task.addon)
+end
+
+-- When the last of an addon's tests passes (every one done, none failed or waiting for proof), say so,
+-- big: it may be ready to ship. Once per addon per Tasks.lua build.
+function ns.CheckAddonDone(addon)
+    if not addon then return end
+    local n = 0
+    for _, task in ipairs(ns.Tasks()) do
+        if task.addon == addon then
+            if ns.State(task).status ~= "done" then return end
+            n = n + 1
+        end
+    end
+    if n == 0 then return end
+    local key = addon .. "@" .. tostring(SideQuestTasks and SideQuestTasks.generated)
+    SideQuestDB.announced = SideQuestDB.announced or {}
+    if SideQuestDB.announced[key] then return end
+    SideQuestDB.announced[key] = time()
+    ns.Print(string.format("|cff55ff55All %d %s tests passed!|r Take a break, then package and ship it. " ..
+        "Its session will check the rest of the release checklist first.", n, addon))
+    if RaidNotice_AddMessage and RaidWarningFrame then
+        RaidNotice_AddMessage(RaidWarningFrame, addon .. ": every test passed. Take a break, then ship it!", { r = 0.3, g = 1, b = 0.4 })
+    end
+    if ns.Opt("sound") and SOUNDKIT and SOUNDKIT.READY_CHECK then PlaySound(SOUNDKIT.READY_CHECK) end
+    ns.allDone = addon -- for the tests
 end
 
 -- Every so often, look for proofs of open and claimed tasks. A proof closes the task with no click.
@@ -147,6 +173,7 @@ function ns.WatchProofs()
                 ns.Log("basic", string.format("%s %s: %s by its journal.", task.addon or "?", task.step or task.id,
                     ok and "|cff55ff55confirmed|r" or "|cffff5555failed|r"))
                 if ns.PanelRefresh then ns.PanelRefresh() end
+                ns.CheckAddonDone(task.addon)
             end
         end
     end
