@@ -9,4 +9,6 @@
 
 Core.lua
 Context.lua
+Engine.lua
+Scheduler.lua
 Tests.lua

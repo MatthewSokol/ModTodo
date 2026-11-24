@@ -1,0 +1,90 @@
+// The engine and scheduler, driven through the stubbed game: who gets offered when, answers, proofs, learning.
+const test = require("node:test");
+const assert = require("node:assert");
+const { load } = require("./lua.js");
+
+const TASKS = `SideQuestTasks = { generated = 1764000000, tasks = {
+  { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1764000000, text = "plain one" },
+  { id = "A/2", addon = "AddonA", step = "2", rev = "r1", added = 1764000001, text = "mage only", needs = { class = "MAGE" } },
+  { id = "A/3", addon = "AddonA", step = "3", rev = "r1", added = 1764000002, text = "at the mailbox", needs = { frame = "mail" } },
+  { id = "A/4", addon = "AddonA", step = "4", rev = "r1", added = 1764000003, text = "warrior", needs = { class = "WARRIOR" } },
+  { id = "A/5", addon = "AddonA", step = "5", rev = "r1", added = 1764000004, text = "proven", proof = { sv = "AddonADB", step = "acc-x" } },
+  { id = "B/1", addon = "AddonB", step = "1", rev = "r1", added = 1764000000, text = "addon not loaded" },
+} }`;
+
+function game() {
+  const g = load({ tasks: TASKS });
+  g.lua(`wow.loaded.AddonA = true; wow.now = 5000; SideQuestDB.dueAt = time() + 600`);
+  // helpers: advance the clock and run the ticker; ids of the open popup
+  g.lua(`
+    function advance(s) wow.now = wow.now + s; for _, t in ipairs(wow.timers) do if not t.done and t.at <= wow.now then t.done = true; t.fn() end end end
+    function tick() advance(10); wow.ticker.fn() end
+    function popupIds() if not NS.popup then return "" end local t = {} for _, x in ipairs(NS.popup.tasks) do t[#t+1] = x.id end return table.concat(t, ",") end
+    function taskById(id) for _, t in ipairs(NS.Tasks()) do if t.id == id then return t end end end`);
+  return g;
+}
+
+test("no timed popup during the login grace, then the best-fitting batch", () => {
+  const g = game();
+  assert.strictEqual(g.lua(`tick(); return popupIds()`), "");
+  // the mage task ranks first; warrior, mailbox and not-loaded tasks are left out; default batch is 3
+  assert.strictEqual(g.lua(`advance(600); tick(); return popupIds()`), "A/2,A/1,A/5");
+});
+
+test("never in or just after combat, while dead or typing", () => {
+  const g = game();
+  g.lua(`advance(700)`);
+  assert.strictEqual(g.lua(`fire("PLAYER_REGEN_DISABLED"); wow.combat = true; tick(); return popupIds()`), "");
+  assert.strictEqual(g.lua(`wow.combat = false; fire("PLAYER_REGEN_ENABLED"); tick(); return popupIds()`), "");
+  assert.strictEqual(g.lua(`wow.dead = true; advance(30); tick(); return popupIds()`), "");
+  assert.strictEqual(g.lua(`wow.dead = false; wow.typing = true; tick(); return popupIds()`), "");
+  assert.notStrictEqual(g.lua(`wow.typing = nil; tick(); return popupIds()`), "");
+});
+
+test("opening a mailbox offers the mailbox task right away", () => {
+  const g = game();
+  g.lua(`fire("MAIL_SHOW"); advance(2)`);
+  assert.strictEqual(g.lua(`return popupIds()`), "A/3");
+});
+
+test("answers: passed closes, bad time snoozes, wrong scenario hides here only", () => {
+  const g = game();
+  const out = g.lua(`
+    local ctx = NS.Snapshot("t")
+    NS.Answer(taskById("A/1"), "passed")
+    NS.Answer(taskById("A/2"), "bad")
+    NS.Answer(taskById("A/4"), "wrong", "not a warrior")
+    local r = SideQuestDB.results
+    return table.concat({ tostring((NS.Offerable(taskById("A/1"), ctx))), tostring((NS.Offerable(taskById("A/2"), ctx))),
+      tostring((NS.Offerable(taskById("A/4"), ctx))), #r, r[3].note, r[3].ctx.class, tostring(r[3].ctx.name) }, " ")`);
+  assert.strictEqual(out, "false false false 3 not a warrior MAGE nil");
+  // after the snooze, "bad time" comes back
+  assert.strictEqual(g.lua(`advance(3 * 3600 + 1); return tostring((NS.Offerable(taskById("A/2"), NS.Snapshot())))`), "true");
+});
+
+test("did it: claimed until the journal proves it; a proof alone closes a task", () => {
+  const g = game();
+  assert.strictEqual(g.lua(`NS.Answer(taskById("A/5"), "did"); return NS.State(taskById("A/5")).status`), "claimed");
+  g.lua(`AddonADB = { journal = { { t = 1764000000 + wow.now, step = "acc-x", ok = true } } }`);
+  assert.strictEqual(g.lua(`NS.WatchProofs(); local r = SideQuestDB.results; return NS.State(taskById("A/5")).status .. " " .. tostring(r[#r].auto) .. " " .. tostring(r[#r].claimed)`), "done true true");
+});
+
+test("old journal entries don't count", () => {
+  const g = game();
+  g.lua(`AddonADB = { journal = { { t = 1763999999, step = "acc-x", ok = true } } }; NS.WatchProofs()`);
+  assert.strictEqual(g.lua(`return tostring(NS.State(taskById("A/5")).status)`), "nil");
+});
+
+test("learning: quick full answers grow the batch, ignored popups shrink it", () => {
+  const g = game();
+  const grown = g.lua(`for i = 1, 6 do NS.Learn("rest", 3, 3, true) end return NS.BatchSize("rest")`);
+  assert.strictEqual(grown, "4");
+  const shrunk = g.lua(`for i = 1, 12 do NS.Learn("field", 3, 0, false) end return NS.BatchSize("field")`);
+  assert.strictEqual(shrunk, "1");
+  assert.strictEqual(g.lua(`SideQuestDB.opts.learn = false; return NS.BatchSize("field")`), "3");
+});
+
+test("a new task revision starts fresh", () => {
+  const g = game();
+  assert.strictEqual(g.lua(`local t = taskById("A/1"); NS.Answer(t, "passed"); t.rev = "r2"; return tostring(NS.State(t).status)`), "nil");
+});
