@@ -1,0 +1,262 @@
+-- The popup: a small panel at the right edge with one row per test and the five answers.
+-- It never takes keyboard focus unless you click Failed or Wrong scenario to write a note, hides in combat,
+-- and fades out on its own if you leave it alone.
+local _, ns = ...
+
+local W, PAD, BTN_H = 360, 12, 20
+local panel, title
+local rows = {}
+local lastTouch, hiddenByCombat = 0, false
+
+local BUTTONS = {
+    { key = "did", label = "Did it", w = 62, tip = "You did it. SideQuest watches the addon's test journal to confirm it worked." },
+    { key = "passed", label = "Passed", w = 62, tip = "You did it, and it worked as described." },
+    { key = "failed", label = "Failed", w = 58, note = "What went wrong?", tip = "It didn't work. Write what happened (Enter saves, Esc cancels)." },
+    { key = "wrong", label = "Wrong scenario", w = 108, note = "What's wrong about the timing? (optional)", optional = true,
+        tip = "This test doesn't fit who you're playing or where you are. SideQuest saves what it saw, so the task's tags get fixed, and won't offer it here again." },
+    { key = "bad", label = "Bad time", w = 66, tip = "Not now. Hides this test for a few hours." },
+}
+local DONE_TEXT = {
+    did = "|cff55ff55Did it|r", passed = "|cff55ff55Passed|r", failed = "|cffff5555Failed|r",
+    wrong = "|cffffcc00Wrong scenario|r", bad = "|cffaaaaaaBad time|r", auto = "|cff55ff55Confirmed by its journal|r",
+}
+
+local function Touch() lastTouch = GetTime() end
+
+local function Tip(owner, text)
+    owner:SetScript("OnEnter", function(self)
+        Touch()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(text, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local Layout -- forward
+
+local function Close(reason)
+    if not panel then return end
+    if reason == "dismiss" and ns.popup then -- the X: every test not answered yet counts as "Bad time"
+        for _, task in ipairs(ns.popup.tasks) do
+            if not ns.popup.answers[task.id] then ns.Answer(task, "bad") end
+        end
+    end
+    panel:Hide()
+    GameTooltip:Hide()
+    hiddenByCombat = false
+    ns.PopupDone()
+end
+
+local function AllAnswered()
+    local p = ns.popup
+    if not p then return false end
+    for _, task in ipairs(p.tasks) do if not p.answers[task.id] then return false end end
+    return true
+end
+
+local function AfterAnswer()
+    Layout()
+    if AllAnswered() then C_Timer.After(1.2, function() if ns.popup and AllAnswered() then Close("done") end end) end
+end
+
+local function Submit(row, key, note)
+    Touch()
+    row.edit:ClearFocus()
+    row.edit:Hide()
+    row.pending = nil
+    ns.Answer(row.task, key, note)
+    AfterAnswer()
+end
+
+local function MakeRow(i)
+    local r = CreateFrame("Frame", nil, panel)
+    r:SetWidth(W - 2 * PAD)
+    r.head = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    r.head:SetPoint("TOPLEFT", 0, 0)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r.text:SetPoint("TOPLEFT", r.head, "BOTTOMLEFT", 0, -2)
+    r.text:SetWidth(W - 2 * PAD)
+    r.text:SetJustifyH("LEFT")
+    r.needs = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    r.needs:SetPoint("TOPLEFT", r.text, "BOTTOMLEFT", 0, -2)
+    r.needs:SetWidth(W - 2 * PAD)
+    r.needs:SetJustifyH("LEFT")
+    r.done = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.done:SetPoint("TOPRIGHT", 0, 0)
+    r.buttons = {}
+    local x = 0
+    for _, b in ipairs(BUTTONS) do
+        local btn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+        btn:SetSize(b.w, BTN_H)
+        btn:SetText(b.label)
+        btn.def, btn.x = b, x
+        Tip(btn, b.tip)
+        btn:SetScript("OnClick", function()
+            Touch()
+            if b.note then
+                r.pending = b
+                r.edit:SetText("")
+                r.edit.hint:SetText(b.note)
+                r.edit:Show()
+                r.edit:SetFocus()
+                Layout()
+            else
+                Submit(r, b.key)
+            end
+        end)
+        r.buttons[b.key] = btn
+        if b.key ~= "did" then x = x + b.w + 4 end -- "Did it" and "Passed" share a spot: a task shows one
+    end
+    local e = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
+    e:SetAutoFocus(false)
+    e:SetHeight(20)
+    e:SetWidth(W - 2 * PAD - 8)
+    e:SetMaxLetters(240)
+    e.hint = e:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    e.hint:SetPoint("BOTTOMLEFT", e, "TOPLEFT", -4, 1)
+    e:SetScript("OnEnterPressed", function(self)
+        local note = strtrim(self:GetText() or "")
+        if note == "" and not r.pending.optional then return end
+        Submit(r, r.pending.key, note)
+    end)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus(); self:Hide(); r.pending = nil; Layout() end)
+    e:SetScript("OnTextChanged", Touch)
+    e:Hide()
+    r.edit = e
+    rows[i] = r
+    return r
+end
+
+function Layout()
+    local p = ns.popup
+    if not panel or not p then return end
+    local open = 0
+    local y = -34
+    for i, task in ipairs(p.tasks) do
+        local r = rows[i] or MakeRow(i)
+        r.task = task
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", PAD, y)
+        r:Show()
+        local answer = p.answers[task.id]
+        r.head:SetText((task.addon or "?") .. " " .. (task.step or task.id))
+        r.text:SetText(task.text or "")
+        local h = 12 + 2 + r.text:GetStringHeight()
+        if answer then
+            r.done:SetText(DONE_TEXT[answer] or answer)
+            r.needs:Hide(); r.edit:Hide()
+            for _, b in pairs(r.buttons) do b:Hide() end
+            r.text:SetAlpha(0.5)
+        else
+            open = open + 1
+            r.done:SetText("")
+            r.text:SetAlpha(1)
+            local needs = ns.DescribeNeeds(task)
+            local auto = task.proof ~= nil
+            r.needs:SetText((needs ~= "" and ("needs " .. needs) or "any time") .. (auto and "  -  confirms itself" or ""))
+            r.needs:Show()
+            h = h + 2 + 12 + 6
+            for key, b in pairs(r.buttons) do
+                b:SetShown(not ((key == "did" and not auto) or (key == "passed" and auto)))
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", r, "TOPLEFT", b.x, -h)
+            end
+            h = h + BTN_H
+            if r.edit:IsShown() then
+                r.edit:ClearAllPoints()
+                r.edit:SetPoint("TOPLEFT", r, "TOPLEFT", 6, -(h + 16))
+                h = h + 16 + 22
+            end
+        end
+        r:SetHeight(h)
+        y = y - h - 12
+    end
+    for i = #p.tasks + 1, #rows do rows[i]:Hide() end
+    title:SetText(open == 0 and "SideQuest: all done, thanks!" or
+        string.format("SideQuest: %d test%s for right now", open, open == 1 and "" or "s"))
+    panel:SetHeight(-y + PAD - 6)
+end
+
+local function Build()
+    panel = CreateFrame("Frame", "SideQuestPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    panel:SetWidth(W)
+    panel:SetFrameStrata("MEDIUM")
+    panel:SetClampedToScreen(true)
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", panel.StartMoving)
+    panel:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, rel, x, y = self:GetPoint()
+        SideQuestDB.pos = { point, rel, x, y }
+    end)
+    panel:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    panel:SetBackdropColor(0.05, 0.06, 0.08, 0.92)
+    panel:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
+    local pos = SideQuestDB.pos
+    if pos then panel:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else panel:SetPoint("RIGHT", UIParent, "RIGHT", -40, 80) end
+
+    local icon = panel:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture("Interface\\AddOns\\SideQuest\\Icon")
+    icon:SetSize(18, 18)
+    icon:SetPoint("TOPLEFT", PAD, -9)
+    title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetScript("OnClick", function() Close("dismiss") end)
+    panel.close = close
+    Tip(close, "Not now: every test left here counts as Bad time.")
+    panel:SetScript("OnEnter", Touch)
+
+    -- An untouched panel fades out; nothing is recorded, and the batch size learns you were busy.
+    local acc = 0
+    panel:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + elapsed
+        if acc < 1 then return end
+        acc = 0
+        for _, r in ipairs(rows) do if r.edit:HasFocus() then Touch() end end
+        if GetTime() - lastTouch > ns.Opt("fadeMin") * 60 then Close("fade") end
+    end)
+end
+
+function ns.ShowPanel(popup)
+    if not panel then Build() end
+    for _, r in ipairs(rows) do r.edit:Hide(); r.pending = nil end
+    Touch()
+    hiddenByCombat = false
+    Layout()
+    panel:Show()
+    if ns.Opt("sound") then PlaySound(SOUNDKIT.IG_QUEST_LIST_OPEN or 875) end
+end
+
+-- A task closed by its journal while the panel is up shows as confirmed.
+function ns.PanelRefresh()
+    local p = ns.popup
+    if not p then return end
+    for _, task in ipairs(p.tasks) do
+        if not p.answers[task.id] and ns.State(task).status then p.answers[task.id] = "auto"; p.answered = p.answered + 1 end
+    end
+    if panel and panel:IsShown() then AfterAnswer() end
+end
+
+-- Combat hides the panel; it comes back once things are quiet again.
+ns.On("PLAYER_REGEN_DISABLED", function()
+    if panel and panel:IsShown() then
+        for _, r in ipairs(rows) do r.edit:ClearFocus() end
+        panel:Hide()
+        hiddenByCombat = true
+    end
+end)
+-- Called by the scheduler's tick while a popup is open.
+function ns.PanelResume()
+    if hiddenByCombat and ns.popup and ns.CanInterrupt() then hiddenByCombat = false; Touch(); panel:Show() end
+end
+
+function ns.PanelShown() return panel ~= nil and panel:IsShown() end
+ns.panelRows = rows -- for the tests

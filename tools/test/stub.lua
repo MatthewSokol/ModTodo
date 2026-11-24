@@ -42,6 +42,7 @@ function Frame:Click() local f = self.scripts.OnClick; if f then f(self, "LeftBu
 function CreateFrame(kind, name, parent)
     local f = setmetatable({ kind = kind, events = {}, scripts = {}, shown = true, parent = parent }, Frame)
     frames[#frames + 1] = f
+    if kind == "CheckButton" then f.Text = setmetatable({ kind = "FontString", events = {}, scripts = {}, shown = true }, Frame) end
     if name then _G[name] = f end
     return f
 end
@@ -89,3 +90,14 @@ function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 function ChatEdit_GetActiveWindow() return wow.typing end
 SOUNDKIT = {}
 math.random = function(a, b) if a and b then return a end return 0 end -- deterministic gaps: always the minimum
+
+GameTooltip = CreateFrame("GameTooltip")
+UISpecialFrames = {}
+tinsert = table.insert
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function UIDropDownMenu_SetWidth() end
+function UIDropDownMenu_Initialize(dd, fn) dd.init = fn end
+function UIDropDownMenu_SetText(dd, t) dd.text = t end
+function UIDropDownMenu_CreateInfo() return {} end
+function UIDropDownMenu_AddButton(info) end
+function CloseDropDownMenus() end

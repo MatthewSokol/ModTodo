@@ -36,7 +36,11 @@ function ns.Tick()
     if not ns.loaded then return end
     ns.ticks = (ns.ticks or 0) + 1
     if ns.ticks % 3 == 0 then ns.WatchProofs() end
-    if ns.popup or not ns.CanInterrupt() then return end
+    if ns.popup then
+        if ns.PanelResume then ns.PanelResume() end -- back after combat, once things are quiet
+        return
+    end
+    if not ns.CanInterrupt() then return end
     local db = SideQuestDB
     if ns.Opt("opportunities") and ns.Pop("place", FreshSituational) then return end
     if time() < (db.dueAt or 0) then return end

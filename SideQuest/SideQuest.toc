@@ -11,4 +11,5 @@ Core.lua
 Context.lua
 Engine.lua
 Scheduler.lua
+Panel.lua
 Tests.lua
