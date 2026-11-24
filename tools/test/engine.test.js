@@ -31,14 +31,13 @@ test("no timed popup during the login grace, then the best-fitting batch", () =>
   assert.strictEqual(g.lua(`advance(600); tick(); return popupIds()`), "A/2,A/1,A/5");
 });
 
-test("never in or just after combat, while dead or typing", () => {
+test("never in or just after combat or while dead; typing in chat doesn't count", () => {
   const g = game();
   g.lua(`advance(700)`);
   assert.strictEqual(g.lua(`fire("PLAYER_REGEN_DISABLED"); wow.combat = true; tick(); return popupIds()`), "");
   assert.strictEqual(g.lua(`wow.combat = false; fire("PLAYER_REGEN_ENABLED"); tick(); return popupIds()`), "");
   assert.strictEqual(g.lua(`wow.dead = true; advance(30); tick(); return popupIds()`), "");
-  assert.strictEqual(g.lua(`wow.dead = false; wow.typing = true; tick(); return popupIds()`), "");
-  assert.notStrictEqual(g.lua(`wow.typing = nil; tick(); return popupIds()`), "");
+  assert.notStrictEqual(g.lua(`wow.dead = false; wow.typing = true; tick(); return popupIds()`), "");
 });
 
 test("opening a mailbox offers the mailbox task right away", () => {
@@ -87,4 +86,10 @@ test("learning: quick full answers grow the batch, ignored popups shrink it", ()
 test("a new task revision starts fresh", () => {
   const g = game();
   assert.strictEqual(g.lua(`local t = taskById("A/1"); NS.Answer(t, "passed"); t.rev = "r2"; return tostring(NS.State(t).status)`), "nil");
+});
+
+test("/sq now works from the chat box (it is still open while a command runs)", () => {
+  const g = game();
+  g.lua(`wow.typing = true; SlashCmdList.SIDEQUEST("now")`);
+  assert.notStrictEqual(g.lua(`return popupIds()`), "");
 });

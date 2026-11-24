@@ -8,7 +8,7 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 
 ## Non-intrusive by design (keep it that way)
 
-- Never pop up in combat, within 20 s of combat, while dead, on a taxi, in a cutscene or while the chat edit box is open. Hide on combat start.
+- Never pop up in combat, within 20 s of combat, while dead, on a taxi, in a cutscene or mid-cast. Typing in chat is not activity (the chat box is still open while a slash command runs). Hide on combat start.
 - Never ask the user to `/reload` for new tasks: `Tasks.lua` is picked up at the next natural login or reload. Tasks that need a reload (`needs.reload`) are offered only while resting.
 - The panel never takes keyboard focus unless the user clicks Failed or Wrong scenario to write a note.
 

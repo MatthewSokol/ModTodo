@@ -1,5 +1,6 @@
 -- When to offer tests: a timed popup every gapMin-gapMax minutes, and right away when a window or place
--- a task waits for comes up. Never in or just after combat, dead, on a taxi, in a cutscene or while typing.
+-- a task waits for comes up. Never in or just after combat, dead, on a taxi, in a cutscene or mid-cast.
+-- Typing in chat is not activity: the panel never takes keyboard focus, and /sq commands are typed in chat.
 local _, ns = ...
 
 local TICK = 10              -- seconds between checks
@@ -40,7 +41,6 @@ function ns.CanInterrupt()
     if UnitOnTaxi("player") then return false, "on a flight" end
     if (CinematicFrame and CinematicFrame:IsShown()) or (MovieFrame and MovieFrame:IsShown()) then return false, "cutscene" end
     if IsEncounterInProgress and IsEncounterInProgress() then return false, "boss fight" end
-    if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return false, "typing" end
     local activity, what = ns.Activity()
     if activity == "busy" then return false, what end
     return true, nil, activity == "semi"
