@@ -1,0 +1,192 @@
+-- Tasks, their state, picking a batch, recording answers, journal proofs and learning the batch size.
+-- Tasks come from Tasks.lua (SideQuestTasks.tasks), written by tools/build-tasks.js:
+--   { id = "Addon/2.2.3", addon = "Addon", step = "2.2.3", rev = "...", text = "...", added = <time()>,
+--     needs = { class = "MAGE", frame = "mail", ... }, proof = { sv = "AddonDB", step = "acc-x" }, priority = 0 }
+local _, ns = ...
+
+local RESULTS_MAX = 1000
+local SNOOZE_BAD = 3 * 3600 -- "Bad time" hides a task this long
+local MAX_BATCH = 5
+
+ns.ANSWERS = { did = "Did it", passed = "Passed", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
+
+function ns.Tasks() return (SideQuestTasks and SideQuestTasks.tasks) or {} end
+
+-- A task's state. A new revision of the task (its text or needs changed) starts fresh.
+function ns.State(task)
+    local all = SideQuestDB.state
+    local s = all[task.id]
+    if not s or s.rev ~= task.rev then
+        s = { rev = task.rev, shown = 0 }
+        all[task.id] = s
+    end
+    return s
+end
+
+-- Can this task be offered now? Answered tasks are done for this revision; snoozed and "wrong scenario"
+-- tasks wait. Returns offerable, and why not.
+function ns.Offerable(task, ctx)
+    local s = ns.State(task)
+    if s.status then return false, s.status end
+    if (s.snoozeUntil or 0) > time() then return false, "snoozed" end
+    if s.wrongSig and s.wrongSig == ns.Signature(ctx) then return false, "wrong scenario here" end
+    return true
+end
+
+-- Tasks that fit this moment, best first: situational fits, then least offered, then oldest.
+function ns.Candidates(ctx, filter)
+    local list = {}
+    for _, task in ipairs(ns.Tasks()) do
+        if ns.Offerable(task, ctx) and (not filter or filter(task)) then
+            local fits, rank = ns.Fits(task, ctx)
+            if fits then list[#list + 1] = { task = task, rank = rank, shown = ns.State(task).shown } end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.rank ~= b.rank then return a.rank > b.rank end
+        if a.shown ~= b.shown then return a.shown < b.shown end
+        return (a.task.added or 0) < (b.task.added or 0)
+    end)
+    return list
+end
+
+-- ---- batch size ----
+function ns.BatchSize(bucket)
+    local base = ns.Opt("perPopup")
+    local l = ns.Opt("learn") and SideQuestDB.learn[bucket]
+    local n = l and math.floor(l.avg + 0.5) or base
+    return math.max(1, math.min(MAX_BATCH, n))
+end
+
+-- After a popup: how many tasks did you get through? All of them, quickly, means you could take one more;
+-- an ignored popup counts as zero, more gently than "Bad time".
+function ns.Learn(bucket, shown, answered, quick)
+    if not ns.Opt("learn") or shown == 0 then return end
+    local l = SideQuestDB.learn[bucket] or { avg = ns.Opt("perPopup"), n = 0 }
+    local obs, rate = answered, 0.3
+    if answered == shown and quick then obs = math.min(MAX_BATCH, answered + 1) end
+    if answered == 0 then rate = 0.15 end
+    l.avg = l.avg + rate * (obs - l.avg)
+    l.n = l.n + 1
+    SideQuestDB.learn[bucket] = l
+end
+
+-- ---- answers ----
+local function Record(task, answer, note, extra)
+    local p = ns.popup
+    local r = {
+        id = task.id, addon = task.addon, step = task.step, rev = task.rev, answer = answer,
+        note = (note and note ~= "") and note or nil, t = time(), sq = ns.VERSION, ctx = ns.Snapshot(p and p.trigger),
+    }
+    if p and p.shownAt then r.secs = math.floor(GetTime() - p.shownAt) end
+    for k, v in pairs(extra or {}) do r[k] = v end
+    local res = SideQuestDB.results
+    res[#res + 1] = r
+    while #res > RESULTS_MAX do table.remove(res, 1) end
+    return r
+end
+
+-- Find the step's newest journal entry written after the task was queued. Journals are kept by each
+-- addon in its SavedVariables ({ t, v, step = "...", ok }); some use `ev` for the step id.
+function ns.FindProof(task)
+    local p = task.proof
+    local db = p and p.sv and _G[p.sv]
+    local j = type(db) == "table" and db.journal
+    if type(j) ~= "table" then return nil end
+    for i = #j, 1, -1 do
+        local e = j[i]
+        if type(e) == "table" then
+            if (e.t or 0) < (task.added or 0) then return nil end
+            if e.step == p.step or e.ev == p.step then return e end
+        end
+    end
+end
+
+-- answer: did, passed, failed, wrong or bad. "Did it" (tasks with a proof) and "Passed" (tasks without)
+-- never both apply to one task.
+function ns.Answer(task, answer, note)
+    local s = ns.State(task)
+    local ctx = ns.Snapshot()
+    if answer == "did" then
+        -- proven now, or claimed until the journal shows it; a journal that says it failed wins
+        local e = ns.FindProof(task)
+        local proven = (e and e.ok ~= false) and true or false
+        s.status = proven and "done" or (e and "failed" or "claimed")
+        Record(task, "did", note, { proven = proven, journalFailed = (e and not proven) or nil })
+    elseif answer == "passed" then
+        s.status = "done"; Record(task, "passed", note)
+    elseif answer == "failed" then
+        s.status = "failed"; Record(task, "failed", note)
+    elseif answer == "wrong" then
+        s.wrongSig = ns.Signature(ctx); Record(task, "wrong", note)
+    elseif answer == "bad" then
+        s.snoozeUntil = time() + SNOOZE_BAD; Record(task, "bad", note)
+    else
+        return
+    end
+    local p = ns.popup
+    if p then
+        p.answers[task.id] = answer
+        if answer ~= "bad" then p.answered = p.answered + 1 end
+    end
+    ns.Log("verbose", task.id .. ": " .. ns.ANSWERS[answer])
+end
+
+-- Every so often, look for proofs of open and claimed tasks. A proof closes the task with no click.
+function ns.WatchProofs()
+    for _, task in ipairs(ns.Tasks()) do
+        local s = task.proof and ns.State(task)
+        if s and (s.status == nil or s.status == "claimed") then
+            local e = ns.FindProof(task)
+            if e then
+                local ok = e.ok ~= false
+                local was = s.status
+                s.status = ok and "done" or "failed"
+                Record(task, ok and "did" or "failed", (not ok) and ("journal: " .. tostring(e.info or "failed")) or nil,
+                    { auto = true, proven = ok, claimed = was == "claimed" or nil })
+                ns.Log("basic", string.format("%s %s: %s by its journal.", task.addon or "?", task.step or task.id,
+                    ok and "|cff55ff55confirmed|r" or "|cffff5555failed|r"))
+                if ns.PanelRefresh then ns.PanelRefresh() end
+            end
+        end
+    end
+end
+
+-- ---- popups ----
+-- Offer the best-fitting batch. filter narrows the tasks (an opened mailbox offers mail tasks only).
+function ns.Pop(trigger, filter)
+    if ns.popup then return false end
+    local ctx = ns.Snapshot(trigger)
+    local bucket = ns.Bucket(ctx)
+    local list = ns.Candidates(ctx, filter)
+    if #list == 0 then return false end
+    local picked = {}
+    for i = 1, math.min(ns.BatchSize(bucket), #list) do
+        local task = list[i].task
+        local s = ns.State(task)
+        s.shown, s.lastShown = s.shown + 1, time()
+        picked[#picked + 1] = task
+    end
+    ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {} }
+    ns.Log("basic", string.format("%d test%s for you (%s).", #picked, #picked == 1 and "" or "s", trigger))
+    if ns.ShowPanel then ns.ShowPanel(ns.popup) end
+    return true
+end
+
+-- The popup closed: all answered, faded or dismissed. Learn from how it went.
+function ns.PopupDone()
+    local p = ns.popup
+    if not p then return end
+    ns.popup = nil
+    local quick = (GetTime() - p.shownAt) < 120
+    ns.Learn(p.bucket, #p.tasks, p.answered, quick)
+end
+
+function ns.Counts()
+    local c = { open = 0, done = 0, claimed = 0, failed = 0 }
+    for _, task in ipairs(ns.Tasks()) do
+        local st = ns.State(task).status or "open"
+        c[st] = (c[st] or 0) + 1
+    end
+    return c
+end
