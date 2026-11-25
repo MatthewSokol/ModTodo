@@ -47,11 +47,13 @@ const seen = new Set(addon && !flag("all") ? seenByAddon[addon] || [] : []);
 const key = (r) => `${r.t}|${r.id}|${r.answer}`;
 const results = [];
 const learned = [];
+let prio = null; // the newest order you set in game (any client or account)
 for (const f of files()) {
   const db = load(f).ModTodoDB;
   if (!db) continue;
   for (const r of arr(db.results)) if (!seen.has(key(r)) && (!opt("addon") || r.addon === opt("addon"))) results.push(r);
   if (db.learn) learned.push(db.learn);
+  if (db.prio && db.prio.at && (!prio || db.prio.at > prio.at)) prio = db.prio;
 }
 results.sort((a, b) => a.t - b.t);
 
@@ -76,6 +78,10 @@ if (flag("json")) {
   for (const l of learned) {
     const parts = Object.entries(l).map(([b, v]) => `${b} ${Number(v.avg).toFixed(1)} (${v.n} popups)`);
     if (parts.length) console.log("Learned tests per popup: " + parts.join(", "));
+  }
+  if (prio) {
+    const order = arr(prio.order).map((a, i) => `${i + 1}. ${a}${a === prio.urgent ? " (URGENT)" : ""}`);
+    console.log(`Mod priorities for the next rollout (set ${when(prio.at)}): ${order.join(", ")}`);
   }
 }
 

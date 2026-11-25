@@ -47,8 +47,10 @@ test("harvest prints answers once and marks the queue", () => {
       { ["id"] = "AddonA/2.2.2", ["addon"] = "AddonA", ["step"] = "2.2.2", ["rev"] = "old", ["answer"] = "wrong", ["note"] = "not now", ["t"] = 1764000100, ["ctx"] = {} },
     },
     ["learn"] = { ["rest"] = { ["avg"] = 2.4, ["n"] = 3 } },
+    ["prio"] = { ["order"] = { "AddonB", "AddonA" }, ["urgent"] = "AddonA", ["at"] = 1764000200, ["day"] = "2025-11-24" },
   }`);
   const out = run("harvest.js");
+  assert.match(out, /Mod priorities for the next rollout \(set [^)]+\): 1\. AddonB, 2\. AddonA \(URGENT\)/);
   assert.match(out, /2\.2\.1\s+passed .*resting, MAGE 40, Somewhere, open: mail/);
   assert.match(out, /note: not now/);
   assert.match(out, /rest 2\.4 \(3 popups\)/);

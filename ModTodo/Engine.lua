@@ -34,13 +34,76 @@ function ns.Offerable(task, ctx)
     return true
 end
 
--- Tasks that fit this moment, best first: situational fits, then least offered, then oldest.
-function ns.Candidates(ctx, filter)
+-- ---- mod priorities (asked once a day) ----
+-- ModTodoDB.prio = { order = { "AddonA", ... }, urgent = "AddonA" or nil, day = "YYYY-MM-DD", at = time() }
+local URGENT_WEIGHT = 6           -- beats any one situational need (an open window is 5)
+local POSITION_WEIGHT = { 3, 2, 1 } -- the top three mods in your order
+local function Prio()
+    ModTodoDB.prio = ModTodoDB.prio or { order = {} }
+    return ModTodoDB.prio
+end
+
+-- Mods with tests still to do, in your order; mods you haven't ordered yet go last, by name.
+function ns.PrioAddons()
+    local open, pos = {}, {}
+    for i, a in ipairs(Prio().order) do pos[a] = pos[a] or i end
     local list = {}
+    for _, task in ipairs(ns.Tasks()) do
+        local a = task.addon
+        if a and not open[a] and ns.State(task).status ~= "done" then open[a] = true; list[#list + 1] = a end
+    end
+    table.sort(list, function(x, y)
+        local px, py = pos[x] or math.huge, pos[y] or math.huge
+        if px ~= py then return px < py end
+        return x < y
+    end)
+    return list
+end
+
+-- Move a mod up (-1) or down (+1) the list. Mods with nothing to test keep their place after the rest.
+function ns.MoveAddon(addon, delta)
+    local list = ns.PrioAddons()
+    for i, a in ipairs(list) do
+        if a == addon then
+            local j = i + delta
+            if j < 1 or j > #list then return false end
+            list[i], list[j] = list[j], list[i]
+            local p, seen = Prio(), {}
+            for _, x in ipairs(list) do seen[x] = true end
+            for _, x in ipairs(p.order) do if not seen[x] then list[#list + 1] = x; seen[x] = true end end
+            p.order = list
+            return true
+        end
+    end
+    return false
+end
+
+-- One mod at most is urgent; marking another moves it, marking the same one again clears it.
+function ns.SetUrgent(addon)
+    local p = Prio()
+    p.urgent = (p.urgent ~= addon) and addon or nil
+end
+
+-- How much a mod's place lifts its tests when picking a batch.
+function ns.AddonWeight(addon)
+    local p = Prio()
+    if addon and p.urgent == addon then return URGENT_WEIGHT end
+    for i, a in ipairs(ns.PrioAddons()) do
+        if a == addon then return (p.at and POSITION_WEIGHT[i]) or 0 end
+    end
+    return 0
+end
+
+-- Tasks that fit this moment, best first: situational fits plus the mod's priority, then least offered,
+-- then oldest.
+function ns.Candidates(ctx, filter)
+    local list, weight = {}, {}
     for _, task in ipairs(ns.Tasks()) do
         if ns.Offerable(task, ctx) and (not filter or filter(task)) then
             local fits, rank = ns.Fits(task, ctx)
-            if fits then list[#list + 1] = { task = task, rank = rank, shown = ns.State(task).shown } end
+            local a = task.addon or "?"
+            if weight[a] == nil then weight[a] = ns.AddonWeight(task.addon) end
+            if fits then list[#list + 1] = { task = task, rank = rank + weight[a], shown = ns.State(task).shown } end
         end
     end
     table.sort(list, function(a, b)
