@@ -14,15 +14,37 @@ local FRAMES = {
     guildbank = { "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED" },
 }
 ns.FRAMES = FRAMES
-ns.openFrames = {}
+-- The game's own window for each kind. A close event can go missing, so a window that was seen open and
+-- is now hidden counts as closed. One that never showed (another addon replaced it) expires after a while.
+local WINDOWS = {
+    mail = { "MailFrame" }, auction = { "AuctionFrame", "AuctionHouseFrame" }, merchant = { "MerchantFrame" },
+    bank = { "BankFrame" }, trainer = { "ClassTrainerFrame" }, trade = { "TradeFrame" },
+    flight = { "TaxiFrame", "FlightMapFrame" }, guildbank = { "GuildBankFrame" },
+}
+local UNSEEN_MAX = 10 * 60
+ns.openFrames = {} -- kind -> { at = GetTime() when opened, seen = its window was shown }
 ns.onFrameOpened = {} -- fn(kind), added by the scheduler
+local function Shown(kind)
+    for _, name in ipairs(WINDOWS[kind] or {}) do
+        local w = _G[name]
+        if w and w.IsShown and w:IsShown() then return true end
+    end
+    return false
+end
+function ns.PruneFrames()
+    for kind, o in pairs(ns.openFrames) do
+        if Shown(kind) then o.seen = true
+        elseif o.seen or GetTime() - o.at > UNSEEN_MAX then ns.openFrames[kind] = nil end
+    end
+end
 for kind, ev in pairs(FRAMES) do
     ns.On(ev[1], function()
-        ns.openFrames[kind] = true
+        ns.openFrames[kind] = { at = GetTime(), seen = Shown(kind) }
         for _, fn in ipairs(ns.onFrameOpened) do fn(kind) end
     end)
     ns.On(ev[2], function() ns.openFrames[kind] = nil end)
 end
+ns.On("PLAYER_ENTERING_WORLD", function() wipe(ns.openFrames) end) -- a loading screen closes every window
 
 -- ---- combat ----
 ns.lastCombatEnd = 0
@@ -39,6 +61,7 @@ end
 
 function ns.Snapshot(trigger)
     local inInstance, instanceType = IsInInstance()
+    ns.PruneFrames()
     local frames = {}
     for k in pairs(ns.openFrames) do frames[#frames + 1] = k end
     table.sort(frames)

@@ -100,6 +100,7 @@ end
 table.insert(ns.onFrameOpened, function(kind)
     if not ns.loaded or not ns.Opt("opportunities") then return end
     C_Timer.After(1.5, function()
+        ns.PruneFrames()
         if ns.popup or not ns.openFrames[kind] or not ns.CanInterrupt() then return end
         ns.Pop(kind, function(task)
             local f = task.needs and task.needs.frame
