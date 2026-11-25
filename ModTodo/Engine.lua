@@ -43,11 +43,24 @@ local function Prio()
     return ModTodoDB.prio
 end
 
--- Mods with tests still to do, in your order; mods you haven't ordered yet go last, by name.
+-- Every mod you develop (Tasks.lua lists them, found in ~/code) plus any other mod with tests, in your
+-- order; mods you haven't ordered yet go last, by name.
+local titles = {}
+function ns.ModTitle(addon) return titles[addon] or addon end
+function ns.OpenCount(addon)
+    local n = 0
+    for _, task in ipairs(ns.Tasks()) do
+        if task.addon == addon and ns.State(task).status ~= "done" then n = n + 1 end
+    end
+    return n
+end
 function ns.PrioAddons()
     local open, pos = {}, {}
     for i, a in ipairs(Prio().order) do pos[a] = pos[a] or i end
     local list = {}
+    for _, m in ipairs((ModTodoTasks and ModTodoTasks.mods) or {}) do
+        if m.addon and not open[m.addon] then open[m.addon] = true; titles[m.addon] = m.title; list[#list + 1] = m.addon end
+    end
     for _, task in ipairs(ns.Tasks()) do
         local a = task.addon
         if a and not open[a] and ns.State(task).status ~= "done" then open[a] = true; list[#list + 1] = a end

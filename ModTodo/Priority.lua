@@ -3,7 +3,7 @@
 local _, ns = ...
 
 local ASK_HOUR = 12 -- not before noon, local time
-local W, ROW, PAD = 300, 24, 12
+local W, ROW, PAD = 380, 24, 12
 local win, rows = nil, {}
 
 local function Today() return date("%Y-%m-%d") end
@@ -35,6 +35,7 @@ local function Row(i)
     r:SetSize(W - 2 * PAD, ROW)
     r.num = r:CreateFontString(nil, "OVERLAY", "GameFontNormal"); r.num:SetPoint("LEFT", 0, 0); r.num:SetWidth(18)
     r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); r.name:SetPoint("LEFT", 20, 0)
+    r.name:SetWidth(W - 2 * PAD - 20 - 112); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
     r.urgent = CreateFrame("Button", nil, r, "UIPanelButtonTemplate"); r.urgent:SetSize(62, 20); r.urgent:SetPoint("RIGHT", 0, 0)
     r.down = Arrow(r, false); r.down:SetPoint("RIGHT", r.urgent, "LEFT", -4, 0)
     r.up = Arrow(r, true); r.up:SetPoint("RIGHT", r.down, "LEFT", -2, 0)
@@ -53,7 +54,8 @@ Layout = function()
         r.addon = addon
         r:SetPoint("TOPLEFT", PAD, -34 - (i - 1) * ROW)
         r.num:SetText(i .. ".")
-        r.name:SetText(addon)
+        local n = ns.OpenCount(addon)
+        r.name:SetText(ns.ModTitle(addon) .. (n > 0 and string.format("  |cff888888(%d test%s)|r", n, n == 1 and "" or "s") or ""))
         local urgent = p.urgent == addon
         r.urgent:SetText(urgent and "|cffff5555Urgent|r" or "Urgent")
         if r.up.SetEnabled then r.up:SetEnabled(i > 1); r.down:SetEnabled(i < #list) end
@@ -85,7 +87,7 @@ local function Build()
     close:SetPoint("TOPRIGHT", 2, 2)
     win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     win.empty:SetPoint("TOPLEFT", PAD, -38)
-    win.empty:SetText("No mod has tests waiting.")
+    win.empty:SetText("No mods found: run tools/build-tasks.js.")
     local done = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     done:SetSize(80, 22); done:SetPoint("BOTTOMRIGHT", -PAD, 10); done:SetText("Done")
     done:SetScript("OnClick", function() win:Hide() end)

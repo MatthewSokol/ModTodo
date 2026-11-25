@@ -15,7 +15,7 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 ## Data flow
 
 - `tools/queue.js` (any addon's session) adds, lists and removes tasks in the shared queue (`%LOCALAPPDATA%\wow-mod-dev\modtodo\queue.json`, or `MODTODO_DATA`).
-- `tools/build-tasks.js` writes `ModTodo/Tasks.lua` (git-ignored) and copies it into every installed ModTodo folder. Safe while the game runs.
+- `tools/build-tasks.js` writes `ModTodo/Tasks.lua` (git-ignored), with the open tasks and the list of the user's mods (every git repo in `~/code`, or `MODTODO_CODE`, holding `Addon/Addon.toc`), and copies it into every installed ModTodo folder. Safe while the game runs.
 - `tools/harvest.js` reads `ModTodoDB` from SavedVariables (written at logout or reload) and prints results per addon. Read-only, safe any time.
 - Privacy: results hold zone, class and level, never character, realm or player names. Don't add any.
 

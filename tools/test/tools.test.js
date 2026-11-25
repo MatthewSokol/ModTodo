@@ -13,7 +13,14 @@ const addonDir = path.join(wow, "_forever_", "Interface", "AddOns", "ModTodo");
 const svDir = path.join(wow, "_forever_", "WTF", "Account", "ACCOUNT1", "SavedVariables");
 fs.mkdirSync(addonDir, { recursive: true });
 fs.mkdirSync(svDir, { recursive: true });
-const env = { ...process.env, MODTODO_DATA: path.join(tmp, "data"), WOW_ROOT: wow };
+// a fake ~/code: two addon repos (one with a coloured title), a _skipped one, and a folder that isn't a repo
+const code = path.join(tmp, "code");
+for (const [repo, addon, title] of [["RepoA", "AddonA", "Addon A"], ["RepoZ", "AddonZ", "|cff00ff00Zed|r"], ["_old", "Old", "Old"], ["loose", "Loose", "Loose"]]) {
+  fs.mkdirSync(path.join(code, repo, addon), { recursive: true });
+  if (repo !== "loose") fs.mkdirSync(path.join(code, repo, ".git"));
+  fs.writeFileSync(path.join(code, repo, addon, addon + ".toc"), `## Interface: 11509\n## Title: ${title}\n`);
+}
+const env = { ...process.env, MODTODO_DATA: path.join(tmp, "data"), WOW_ROOT: wow, MODTODO_CODE: code };
 const run = (tool, ...a) => execFileSync(process.execPath, [path.join(TOOLS, tool), ...a], { env, encoding: "utf8" });
 const repoTasks = path.join(TOOLS, "..", "ModTodo", "Tasks.lua");
 const before = fs.existsSync(repoTasks) ? fs.readFileSync(repoTasks) : null;
@@ -29,6 +36,10 @@ test("queue add writes Tasks.lua the addon can load", () => {
   const g = load({ tasks: lua });
   assert.strictEqual(g.lua(`local t = NS.Tasks(); return #t .. " " .. t[1].text .. " " .. t[2].proof.sv .. " " .. tostring(t[2].needs.wild)`),
     '2 Mail a "stack" || anywhere AddonADB true');
+  // every mod in ~/code reaches the priority list, with or without tests
+  g.lua(`ModTodoDB.prio = { order = {} }`);
+  assert.strictEqual(g.lua(`local t = {} for _, a in ipairs(NS.PrioAddons()) do t[#t+1] = a .. "=" .. NS.ModTitle(a) end return table.concat(t, ",")`),
+    "AddonA=Addon A,AddonZ=Zed");
   assert.match(run("queue.js", "list"), /2 tasks/);
 });
 
