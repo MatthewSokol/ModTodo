@@ -117,7 +117,9 @@ function ns.Answer(task, answer, note)
     elseif answer == "passed" then
         s.status = "done"; Record(task, "passed", note)
     elseif answer == "failed" then
-        s.status = "failed"; Record(task, "failed", note)
+        -- a test whose point is clicking Failed (with a note) passes when you do just that
+        local expected = task.expect == "failed" and note ~= nil and note ~= ""
+        s.status = expected and "done" or "failed"; Record(task, "failed", note, { expected = expected or nil })
     elseif answer == "wrong" then
         s.wrongSig = ns.Signature(ctx); Record(task, "wrong", note)
     elseif answer == "bad" then

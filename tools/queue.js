@@ -3,7 +3,7 @@
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
-//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick]
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--expect failed]
 //   node tools/queue.js list [--addon VendorFlip] [--all]
 //   node tools/queue.js remove --addon VendorFlip --step 2.2.3      (also: done, reopen)
 //   node tools/queue.js needs                                       (what --need accepts)
@@ -11,6 +11,7 @@
 // --proof names the addon's SavedVariables table and the test-journal step id that proves the step;
 // with it the panel offers "Did it" and the journal can close the task by itself. Without it: "Passed".
 // --quick marks a test that takes under a minute: the login popup offers those first.
+// --expect failed: the test is to click Failed (say, to try the note box); Failed with a note then counts as a pass.
 const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
 
 function parse(argv) {
@@ -68,6 +69,8 @@ if (cmd === "add") {
   } else delete t.proof;
   if (o.priority) t.priority = Number(o.priority); else delete t.priority;
   if (o.quick) t.quick = true; else delete t.quick;
+  if (o.expect && o.expect !== "failed") fail("--expect takes only: failed");
+  if (o.expect) t.expect = o.expect; else delete t.expect;
   if (o.build) t.build = o.build;
   const rev = revOf(t);
   // a changed task is a new task: fresh answers, and only journal entries from now on prove it

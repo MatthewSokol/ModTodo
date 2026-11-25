@@ -93,3 +93,13 @@ test("/mtd now works from the chat box (it is still open while a command runs)",
   g.lua(`wow.typing = true; SlashCmdList.MODTODO("now")`);
   assert.notStrictEqual(g.lua(`return popupIds()`), "");
 });
+
+test("a task that expects Failed passes when you click Failed with a note", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, tasks = {
+    { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1, text = "click Failed", expect = "failed" } } }` });
+  g.lua(`wow.loaded.AddonA = true`);
+  g.lua(`NS.Answer(NS.Tasks()[1], "failed", "")`);
+  assert.strictEqual(g.lua(`return NS.State(NS.Tasks()[1]).status`), "failed", "no note: still a failure");
+  g.lua(`NS.Answer(NS.Tasks()[1], "failed", "the box works")`);
+  assert.strictEqual(g.lua(`local r = ModTodoDB.results; return NS.State(NS.Tasks()[1]).status .. " " .. tostring(r[#r].expected)`), "done true");
+});

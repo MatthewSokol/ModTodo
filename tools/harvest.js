@@ -85,8 +85,8 @@ let marked = 0;
 for (const r of results) {
   const t = q.tasks.find((x) => x.id === r.id && x.rev === r.rev);
   if (!t || t.status !== "open") continue;
-  const done = r.answer === "passed" || (r.answer === "did" && r.proven);
-  const failed = r.answer === "failed" || (r.answer === "did" && r.journalFailed);
+  const done = r.answer === "passed" || (r.answer === "did" && r.proven) || r.expected;
+  const failed = (r.answer === "failed" && !r.expected) || (r.answer === "did" && r.journalFailed);
   if (done || failed) { t.status = done ? "done" : "failed"; t.answeredAt = r.t; marked++; }
 }
 if (marked && !opt("sv")) { writeQueue(q); buildTasks(() => {}); }
