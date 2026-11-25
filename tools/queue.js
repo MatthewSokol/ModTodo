@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The SideQuest queue: tests from any addon's checklist, waiting for a natural moment in game.
+// The ModTodo queue: tests from any addon's checklist, waiting for a natural moment in game.
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \

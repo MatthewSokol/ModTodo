@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { load } = require("./lua.js");
 
-const TASKS = `SideQuestTasks = { generated = 1764000000, tasks = {
+const TASKS = `ModTodoTasks = { generated = 1764000000, tasks = {
   { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1764000000, text = "reload me", needs = { reload = true } },
   { id = "A/2", addon = "AddonA", step = "2", rev = "r1", added = 1764000001, text = "answered before" },
   { id = "A/3", addon = "AddonA", step = "3", rev = "r1", added = 1764000002, text = "not in that popup" },
@@ -17,7 +17,7 @@ const HELPERS = `wow.loaded.AddonA = true; wow.now = 5000; wow.resting = true
 // What the game saved at the /reload: a popup with A/1 and A/2 open, A/2 already answered.
 function reloaded(at) { // at: seconds relative to now
   const g = load({ tasks: "wow.now = 5000 " + TASKS + `
-    SideQuestDB = { openPopup = { ids = { "A/1", "A/2" }, at = time() + (${at}) },
+    ModTodoDB = { openPopup = { ids = { "A/1", "A/2" }, at = time() + (${at}) },
       state = { ["A/2"] = { rev = "r1", shown = 1, status = "done" } } }` });
   g.lua(HELPERS);
   return g;
@@ -40,7 +40,7 @@ test("the open popup is saved, and forgotten once it closes", () => {
   const g = load({ tasks: TASKS });
   g.lua(HELPERS);
   g.lua(`NS.Pop("manual")`);
-  assert.match(g.lua(`return table.concat(SideQuestDB.openPopup.ids, ",")`), /A\/1/);
+  assert.match(g.lua(`return table.concat(ModTodoDB.openPopup.ids, ",")`), /A\/1/);
   g.lua(`NS.PopupDone()`);
-  assert.strictEqual(g.lua(`return tostring(SideQuestDB.openPopup)`), "nil");
+  assert.strictEqual(g.lua(`return tostring(ModTodoDB.openPopup)`), "nil");
 });

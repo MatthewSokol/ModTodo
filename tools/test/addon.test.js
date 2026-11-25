@@ -1,4 +1,4 @@
-// Runs the addon's own self-tests (/sq test) outside the game, against the stubbed API.
+// Runs the addon's own self-tests (/mtd test) outside the game, against the stubbed API.
 const test = require("node:test");
 const assert = require("node:assert");
 const { load } = require("./lua.js");
@@ -17,7 +17,7 @@ test("every TOC file loads and the self-tests pass", () => {
 
 test("slash help lists the commands", () => {
   const g = load();
-  const out = g.lua(`SlashCmdList.SIDEQUEST(""); return table.concat(wow.printed, "\\n")`);
-  assert.match(out, /\/sq test/);
-  assert.match(out, /\/sq log/);
+  const out = g.lua(`SlashCmdList.MODTODO(""); return table.concat(wow.printed, "\\n")`);
+  assert.match(out, /\/mtd test/);
+  assert.match(out, /\/mtd log/);
 });

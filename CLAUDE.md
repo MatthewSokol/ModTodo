@@ -1,10 +1,10 @@
-# SideQuest
+# Mod Todo
 
-Private WoW addon (Forever 16001 and Classic Era 11509): an in-game to-do list of tests for the user's other addons, offered at natural moments. The addon lives in `SideQuest/`; `README.md` documents it. **Private:** never publish it to CurseForge, Wago or WoWInterface; zips go only to the user's helpers.
+Private WoW addon (Forever 16001 and Classic Era 11509): an in-game to-do list of tests for the user's other addons, offered at natural moments. The addon lives in `ModTodo/`; `README.md` documents it. **Private:** never publish it to CurseForge, Wago or WoWInterface; zips go only to the user's helpers.
 
 ## Workflow
 
-Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline.json`, run with the dev-routine skill. Self-tests: `/sq test`. Chat logging: `/sq log basic` (the user's default).
+Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline.json`, run with the dev-routine skill. Self-tests: `/mtd test`. Chat logging: `/mtd log basic` (the user's default).
 
 ## Non-intrusive by design (keep it that way)
 
@@ -14,9 +14,9 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 
 ## Data flow
 
-- `tools/queue.js` (any addon's session) adds, lists and removes tasks in the shared queue (`%LOCALAPPDATA%\wow-mod-dev\sidequest\queue.json`, or `SIDEQUEST_DATA`).
-- `tools/build-tasks.js` writes `SideQuest/Tasks.lua` (git-ignored) and copies it into every installed SideQuest folder. Safe while the game runs.
-- `tools/harvest.js` reads `SideQuestDB` from SavedVariables (written at logout or reload) and prints results per addon. Read-only, safe any time.
+- `tools/queue.js` (any addon's session) adds, lists and removes tasks in the shared queue (`%LOCALAPPDATA%\wow-mod-dev\modtodo\queue.json`, or `MODTODO_DATA`).
+- `tools/build-tasks.js` writes `ModTodo/Tasks.lua` (git-ignored) and copies it into every installed ModTodo folder. Safe while the game runs.
+- `tools/harvest.js` reads `ModTodoDB` from SavedVariables (written at logout or reload) and prints results per addon. Read-only, safe any time.
 - Privacy: results hold zone, class and level, never character, realm or player names. Don't add any.
 
 ## Queueing tests from another addon's session
@@ -24,11 +24,11 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 When a unit of work adds rows to an addon's release checklist, queue the ones that can be tried while playing:
 
 ```bash
-node ~/code/SideQuest/tools/queue.js add --addon <Folder> --step <row id> --text "<what to try, one sentence>" \
+node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "<what to try, one sentence>" \
   [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>] [--quick]
 ```
 
 - `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
 - `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
-- `node ~/code/SideQuest/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
-- After the user plays: `node ~/code/SideQuest/tools/harvest.js --addon <Folder>`. Passed and proven rows can be ticked on the checklist; Failed is a Problem on that row; Wrong scenario means fix the task's needs and `add` it again.
+- `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
+- After the user plays: `node ~/code/ModTodo/tools/harvest.js --addon <Folder>`. Passed and proven rows can be ticked on the checklist; Failed is a Problem on that row; Wrong scenario means fix the task's needs and `add` it again.

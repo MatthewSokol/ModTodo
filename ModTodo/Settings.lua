@@ -1,8 +1,8 @@
--- Settings window (/sq settings or /sq options) and the export window (/sq export).
+-- Settings window (/mtd settings or /mtd options) and the export window (/mtd export).
 local _, ns = ...
 
-BINDING_HEADER_SIDEQUEST = "SideQuest"
-BINDING_NAME_SIDEQUEST_NOW = "Show tests that fit right now"
+BINDING_HEADER_MODTODO = "Mod Todo"
+BINDING_NAME_MODTODO_NOW = "Show tests that fit right now"
 
 local frame
 local refreshers = {}
@@ -34,7 +34,7 @@ local GAPS = {
 }
 
 local function Build()
-    frame = CreateFrame("Frame", "SideQuestSettings", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    frame = CreateFrame("Frame", "ModTodoSettings", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     frame:SetSize(400, 400)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
@@ -50,12 +50,12 @@ local function Build()
     })
     frame:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
     frame:SetBackdropBorderColor(0.7, 0.7, 0.7, 1)
-    tinsert(UISpecialFrames, "SideQuestSettings") -- Esc closes it
+    tinsert(UISpecialFrames, "ModTodoSettings") -- Esc closes it
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 0, 0)
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -14)
-    title:SetText("SideQuest settings")
+    title:SetText("Mod Todo settings")
 
     local y = -48
     local function Label(text)
@@ -87,11 +87,11 @@ local function Build()
         y = y - 34
     end
 
-    Drop("Tests per popup", "SideQuestPerPopup", function()
+    Drop("Tests per popup", "ModTodoPerPopup", function()
         local t = {}
-        for n = 1, 5 do t[n] = { value = n, text = tostring(n), tip = "Start from " .. n .. " per popup. Changing this resets what SideQuest learned." } end
+        for n = 1, 5 do t[n] = { value = n, text = tostring(n), tip = "Start from " .. n .. " per popup. Changing this resets what Mod Todo learned." } end
         return t
-    end, function() return ns.Opt("perPopup") end, function(v) ns.SetOpt("perPopup", v); wipe(SideQuestDB.learn) end)
+    end, function() return ns.Opt("perPopup") end, function(v) ns.SetOpt("perPopup", v); wipe(ModTodoDB.learn) end)
 
     Check("learn", "Learn how many I get through", "Adjust the number per popup, separately for cities, the open world and instances, from how many tests you answer. Bad time and ignored popups lower it; answering them all quickly raises it, up to 5.")
     local learned = Label("")
@@ -101,17 +101,17 @@ local function Build()
     reset:SetSize(110, 20)
     reset:SetPoint("TOPRIGHT", -18, y + 14)
     reset:SetText("Reset learning")
-    reset:SetScript("OnClick", function() wipe(SideQuestDB.learn); for _, r in ipairs(refreshers) do r() end end)
+    reset:SetScript("OnClick", function() wipe(ModTodoDB.learn); for _, r in ipairs(refreshers) do r() end end)
     refreshers[#refreshers + 1] = function()
         learned:SetText(string.format("Now: city %d, open world %d, instance %d",
             ns.BatchSize("rest"), ns.BatchSize("field"), ns.BatchSize("instance")))
     end
     y = y - 16
 
-    Drop("Time between popups", "SideQuestGap", function() return GAPS end,
+    Drop("Time between popups", "ModTodoGap", function() return GAPS end,
         function() return ns.Opt("gapMin") .. "-" .. ns.Opt("gapMax") end,
         function(v) local lo, hi = v:match("(%d+)-(%d+)"); ns.SetOpt("gapMin", tonumber(lo)); ns.SetOpt("gapMax", tonumber(hi)) end)
-    Drop("Untouched popup fades after", "SideQuestFade", function()
+    Drop("Untouched popup fades after", "ModTodoFade", function()
         local t = {}
         for _, m in ipairs({ 1, 3, 5, 10 }) do t[#t + 1] = { value = m, text = m .. " min", tip = "Hide an untouched popup after " .. m .. " min. Nothing is recorded." } end
         return t
@@ -121,21 +121,21 @@ local function Build()
     Check("opportunities", "Offer tests when the moment comes", "When you open a mailbox, the auction house, a vendor, the bank or a trainer, or reach a zone or instance a test waits for, offer those tests right away instead of waiting for the timer.")
     Check("sound", "Play a sound when tests pop up", "A quiet page-turn sound.")
 
-    Drop("Chat logging", "SideQuestLog", function()
+    Drop("Chat logging", "ModTodoLog", function()
         local t = {
             { value = "off", text = "Off", tip = "Only results, warnings and replies to your commands." },
             { value = "basic", text = "Basic", tip = "Also a line when tests pop up or a journal confirms one." },
         }
         if ns.IsDevBuild() then t[3] = { value = "verbose", text = "Verbose", tip = "Also every answer, for debugging." } end
         return t
-    end, ns.ChatLevel, function(v) SideQuestDB.chatLog = v end)
+    end, ns.ChatLevel, function(v) ModTodoDB.chatLog = v end)
 
     frame:SetHeight(-y + 20)
     frame:Hide() -- new frames start shown; the command below toggles it open
     frame:SetScript("OnShow", function() for _, r in ipairs(refreshers) do r() end end)
 end
 
-ns.commands.settings = { help = "settings (also /sq options)", fn = function()
+ns.commands.settings = { help = "settings (also /mtd options)", fn = function()
     if not frame then Build() end
     if frame:IsShown() then frame:Hide() else frame:Show() end
 end }
@@ -143,8 +143,8 @@ end }
 -- ---- export: results as text, for helpers without the tools ----
 local exportFrame
 function ns.ExportText()
-    local lines = { "SideQuest export " .. ns.VERSION .. " " .. date("%Y-%m-%d %H:%M") }
-    for _, r in ipairs(SideQuestDB.results) do
+    local lines = { "Mod Todo export " .. ns.VERSION .. " " .. date("%Y-%m-%d %H:%M") }
+    for _, r in ipairs(ModTodoDB.results) do
         local c = r.ctx or {}
         lines[#lines + 1] = table.concat({
             date("%Y-%m-%d %H:%M", r.t), r.addon or "?", r.step or r.id or "?", r.answer .. (r.auto and " (auto)" or ""),
@@ -157,19 +157,19 @@ end
 
 ns.commands.export = { help = "your results as text to copy", fn = function()
     if not exportFrame then
-        exportFrame = CreateFrame("Frame", "SideQuestExport", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        exportFrame = CreateFrame("Frame", "ModTodoExport", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
         exportFrame:SetSize(560, 340)
         exportFrame:SetPoint("CENTER")
         exportFrame:SetFrameStrata("DIALOG")
         exportFrame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
         exportFrame:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
-        tinsert(UISpecialFrames, "SideQuestExport")
+        tinsert(UISpecialFrames, "ModTodoExport")
         local close = CreateFrame("Button", nil, exportFrame, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", 0, 0)
         local hint = exportFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         hint:SetPoint("TOPLEFT", 14, -12)
         hint:SetText("Ctrl+A, Ctrl+C, then paste it to whoever asked you to test.")
-        local scroll = CreateFrame("ScrollFrame", "SideQuestExportScroll", exportFrame, "UIPanelScrollFrameTemplate")
+        local scroll = CreateFrame("ScrollFrame", "ModTodoExportScroll", exportFrame, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 12, -34)
         scroll:SetPoint("BOTTOMRIGHT", -30, 12)
         local box = CreateFrame("EditBox", nil, scroll)

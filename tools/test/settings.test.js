@@ -5,8 +5,8 @@ const { popped } = require("./popped.js");
 
 test("settings and export windows open", () => {
   const g = popped();
-  g.lua(`row(1).buttons.passed:Click(); SlashCmdList.SIDEQUEST("options"); SlashCmdList.SIDEQUEST("export")`);
+  g.lua(`row(1).buttons.passed:Click(); SlashCmdList.MODTODO("options"); SlashCmdList.MODTODO("export")`);
   const text = g.lua(`return NS.ExportText()`);
   assert.match(text, /AddonA ; 1 ; passed/);
-  assert.strictEqual(g.lua(`return tostring(SideQuestSettings:IsShown()) .. tostring(SideQuestExport:IsShown())`), "truetrue");
+  assert.strictEqual(g.lua(`return tostring(ModTodoSettings:IsShown()) .. tostring(ModTodoExport:IsShown())`), "truetrue");
 });

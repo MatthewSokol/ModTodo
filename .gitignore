@@ -1,4 +1,4 @@
 dist/
 .devroutine/out/
-SideQuest/Tasks.lua
+ModTodo/Tasks.lua
 node_modules/

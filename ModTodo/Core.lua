@@ -1,4 +1,4 @@
--- SideQuest core: saved data, chat output and logging, event helper, slash commands.
+-- ModTodo core: saved data, chat output and logging, event helper, slash commands.
 local ADDON_NAME, ns = ...
 
 local Meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -16,14 +16,14 @@ ns.DEFAULTS = {
 }
 
 function ns.Opt(key)
-    local v = SideQuestDB and SideQuestDB.opts and SideQuestDB.opts[key]
+    local v = ModTodoDB and ModTodoDB.opts and ModTodoDB.opts[key]
     if v == nil then return ns.DEFAULTS[key] end
     return v
 end
-function ns.SetOpt(key, value) SideQuestDB.opts[key] = value end
+function ns.SetOpt(key, value) ModTodoDB.opts[key] = value end
 
 -- ---- chat ----
-local PREFIX = "|cff66ccffSideQuest|r: "
+local PREFIX = "|cff66ccffMod Todo|r: "
 function ns.Print(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. tostring(msg)) end
 
 -- Chat logging: off, basic, verbose. Only a clean X.Y.Z / vX.Y.Z version is a release; everything else
@@ -37,7 +37,7 @@ function ns.IsDevBuild(v)
     end
     return tostring(v):match("^v?%d+%.%d+%.%d+$") == nil
 end
-function ns.ChatLevel() return (SideQuestDB and SideQuestDB.chatLog) or (ns.IsDevBuild() and "basic" or "off") end
+function ns.ChatLevel() return (ModTodoDB and ModTodoDB.chatLog) or (ns.IsDevBuild() and "basic" or "off") end
 function ns.Log(level, msg)
     if LEVEL[ns.ChatLevel()] >= LEVEL[level] then ns.Print(msg) end
 end
@@ -68,8 +68,8 @@ end
 -- ---- saved data ----
 ns.On("ADDON_LOADED", function(_, name)
     if name ~= ADDON_NAME then return end
-    SideQuestDB = SideQuestDB or {}
-    local db = SideQuestDB
+    ModTodoDB = ModTodoDB or {}
+    local db = ModTodoDB
     db.opts = db.opts or {}
     db.state = db.state or {}     -- per task id: status, shown count, snoozes
     db.results = db.results or {} -- one entry per answer, read by tools/harvest.js
@@ -89,10 +89,10 @@ ns.commands = {}
 local ORDER = { "now", "list", "status", "settings", "log", "export", "test" }
 
 local function Help()
-    ns.Print("commands (/sq or /sidequest):")
+    ns.Print("commands (/mtd or /modtodo):")
     for _, k in ipairs(ORDER) do
         local c = ns.commands[k]
-        if c then DEFAULT_CHAT_FRAME:AddMessage("  /sq " .. k .. (c.args and (" " .. c.args) or "") .. " - " .. c.help) end
+        if c then DEFAULT_CHAT_FRAME:AddMessage("  /mtd " .. k .. (c.args and (" " .. c.args) or "") .. " - " .. c.help) end
     end
 end
 
@@ -100,17 +100,18 @@ ns.commands.log = {
     args = "off||basic||verbose", help = "chat logging level",
     fn = function(rest)
         if rest == "" then ns.Print("chat logging is " .. ns.ChatLevel()) return end
-        if not LEVEL[rest] then ns.Print("use /sq log off, basic or verbose") return end
-        SideQuestDB.chatLog = rest
+        if not LEVEL[rest] then ns.Print("use /mtd log off, basic or verbose") return end
+        ModTodoDB.chatLog = rest
         ns.Print("chat logging set to " .. rest)
     end,
 }
 
-SLASH_SIDEQUEST1, SLASH_SIDEQUEST2 = "/sq", "/sidequest"
-SlashCmdList.SIDEQUEST = function(msg)
+SLASH_MODTODO1, SLASH_MODTODO2 = "/mtd", "/modtodo"
+SlashCmdList.MODTODO = function(msg)
     local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = cmd:lower()
     if cmd == "options" then cmd = "settings" end
     local c = ns.commands[cmd]
     if c then c.fn(rest) else Help() end
 end
+

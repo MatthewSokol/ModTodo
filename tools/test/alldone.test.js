@@ -1,9 +1,9 @@
-// When every one of an addon's tests has passed, SideQuest says so, big, once.
+// When every one of an addon's tests has passed, ModTodo says so, big, once.
 const test = require("node:test");
 const assert = require("node:assert");
 const { load } = require("./lua.js");
 
-const TASKS = `SideQuestTasks = { generated = 1764000000, tasks = {
+const TASKS = `ModTodoTasks = { generated = 1764000000, tasks = {
   { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1764000000, text = "one" },
   { id = "A/2", addon = "AddonA", step = "2", rev = "r1", added = 1764000000, text = "proven", proof = { sv = "AddonADB", step = "acc-x" } },
   { id = "B/1", addon = "AddonB", step = "1", rev = "r1", added = 1764000000, text = "other" },

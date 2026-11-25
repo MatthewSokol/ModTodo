@@ -1,4 +1,4 @@
-// Draws SideQuest/Icon.tga: a simple checklist (a note with three boxes, two ticked) on a dark square,
+// Draws ModTodo/Icon.tga: a simple checklist (a note with three boxes, two ticked) on a dark square,
 // 64x64 RGBA, the size and format the game's IconTexture expects. Run: node tools/make-icon.js
 const fs = require("fs");
 const path = require("path");
@@ -56,6 +56,6 @@ for (let p = 0; p < N * N; p++) {
   body[p * 4] = to8(px[p * 4 + 2]); body[p * 4 + 1] = to8(px[p * 4 + 1]);
   body[p * 4 + 2] = to8(px[p * 4]); body[p * 4 + 3] = to8(px[p * 4 + 3]);
 }
-const out = path.join(__dirname, "..", "SideQuest", "Icon.tga");
+const out = path.join(__dirname, "..", "ModTodo", "Icon.tga");
 fs.writeFileSync(out, Buffer.concat([head, body]));
 console.log("wrote " + out);

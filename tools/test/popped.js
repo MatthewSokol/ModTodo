@@ -1,7 +1,7 @@
 // A game with two tasks and an open popup, for the panel and settings tests.
 const { load } = require("./lua.js");
 
-const TASKS = `SideQuestTasks = { generated = 1764000000, tasks = {
+const TASKS = `ModTodoTasks = { generated = 1764000000, tasks = {
   { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1764000000, text = "manual" },
   { id = "A/2", addon = "AddonA", step = "2", rev = "r1", added = 1764000001, text = "proven", proof = { sv = "AddonADB", step = "acc-x" } },
 } }`;

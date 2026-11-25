@@ -1,5 +1,5 @@
 -- Tasks, their state, picking a batch, recording answers, journal proofs and learning the batch size.
--- Tasks come from Tasks.lua (SideQuestTasks.tasks), written by tools/build-tasks.js:
+-- Tasks come from Tasks.lua (ModTodoTasks.tasks), written by tools/build-tasks.js:
 --   { id = "Addon/2.2.3", addon = "Addon", step = "2.2.3", rev = "...", text = "...", added = <time()>,
 --     needs = { class = "MAGE", frame = "mail", ... }, proof = { sv = "AddonDB", step = "acc-x" }, priority = 0 }
 local _, ns = ...
@@ -11,11 +11,11 @@ local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes b
 
 ns.ANSWERS = { did = "Did it", passed = "Passed", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
 
-function ns.Tasks() return (SideQuestTasks and SideQuestTasks.tasks) or {} end
+function ns.Tasks() return (ModTodoTasks and ModTodoTasks.tasks) or {} end
 
 -- A task's state. A new revision of the task (its text or needs changed) starts fresh.
 function ns.State(task)
-    local all = SideQuestDB.state
+    local all = ModTodoDB.state
     local s = all[task.id]
     if not s or s.rev ~= task.rev then
         s = { rev = task.rev, shown = 0 }
@@ -54,7 +54,7 @@ end
 -- ---- batch size ----
 function ns.BatchSize(bucket)
     local base = ns.Opt("perPopup")
-    local l = ns.Opt("learn") and SideQuestDB.learn[bucket]
+    local l = ns.Opt("learn") and ModTodoDB.learn[bucket]
     local n = l and math.floor(l.avg + 0.5) or base
     return math.max(1, math.min(MAX_BATCH, n))
 end
@@ -63,13 +63,13 @@ end
 -- an ignored popup counts as zero, more gently than "Bad time".
 function ns.Learn(bucket, shown, answered, quick)
     if not ns.Opt("learn") or shown == 0 then return end
-    local l = SideQuestDB.learn[bucket] or { avg = ns.Opt("perPopup"), n = 0 }
+    local l = ModTodoDB.learn[bucket] or { avg = ns.Opt("perPopup"), n = 0 }
     local obs, rate = answered, 0.3
     if answered == shown and quick then obs = math.min(MAX_BATCH, answered + 1) end
     if answered == 0 then rate = 0.15 end
     l.avg = l.avg + rate * (obs - l.avg)
     l.n = l.n + 1
-    SideQuestDB.learn[bucket] = l
+    ModTodoDB.learn[bucket] = l
 end
 
 -- ---- answers ----
@@ -81,7 +81,7 @@ local function Record(task, answer, note, extra)
     }
     if p and p.shownAt then r.secs = math.floor(GetTime() - p.shownAt) end
     for k, v in pairs(extra or {}) do r[k] = v end
-    local res = SideQuestDB.results
+    local res = ModTodoDB.results
     res[#res + 1] = r
     while #res > RESULTS_MAX do table.remove(res, 1) end
     return r
@@ -146,10 +146,10 @@ function ns.CheckAddonDone(addon)
         end
     end
     if n == 0 then return end
-    local key = addon .. "@" .. tostring(SideQuestTasks and SideQuestTasks.generated)
-    SideQuestDB.announced = SideQuestDB.announced or {}
-    if SideQuestDB.announced[key] then return end
-    SideQuestDB.announced[key] = time()
+    local key = addon .. "@" .. tostring(ModTodoTasks and ModTodoTasks.generated)
+    ModTodoDB.announced = ModTodoDB.announced or {}
+    if ModTodoDB.announced[key] then return end
+    ModTodoDB.announced[key] = time()
     ns.Print(string.format("|cff55ff55All %d %s tests passed!|r Take a break, then package and ship it. " ..
         "Its session will check the rest of the release checklist first.", n, addon))
     if RaidNotice_AddMessage and RaidWarningFrame then
@@ -207,7 +207,7 @@ function ns.Pop(trigger, filter, opts)
     -- remembered, so a test that asks for a /reload can still be answered after it
     local ids = {}
     for _, task in ipairs(picked) do ids[#ids + 1] = task.id end
-    SideQuestDB.openPopup = { ids = ids, at = time() }
+    ModTodoDB.openPopup = { ids = ids, at = time() }
     ns.Log("basic", string.format("%d test%s for you (%s).", #picked, #picked == 1 and "" or "s", trigger))
     if ns.ShowPanel then ns.ShowPanel(ns.popup) end
     return true
@@ -218,7 +218,7 @@ function ns.PopupDone()
     local p = ns.popup
     if not p then return end
     ns.popup = nil
-    SideQuestDB.openPopup = nil
+    ModTodoDB.openPopup = nil
     if p.noLearn then return end
     local quick = (GetTime() - p.shownAt) < 120
     ns.Learn(p.bucket, #p.tasks, p.answered, quick)
@@ -226,8 +226,8 @@ end
 
 -- After a /reload (or a quick relog), bring back the popup that was open, minus what's been answered.
 function ns.RestorePopup()
-    local o = SideQuestDB.openPopup
-    SideQuestDB.openPopup = nil
+    local o = ModTodoDB.openPopup
+    ModTodoDB.openPopup = nil
     if type(o) ~= "table" or type(o.ids) ~= "table" or time() - (o.at or 0) > RESTORE_MAX then return false end
     local want = {}
     for _, id in ipairs(o.ids) do want[id] = true end

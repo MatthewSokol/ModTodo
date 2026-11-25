@@ -156,7 +156,7 @@ function ns.IsSituational(task)
     return n.frame ~= nil or n.zone ~= nil or n.subzone ~= nil or n.instance ~= nil
 end
 
--- A short, readable summary of a task's needs, for the panel and /sq list.
+-- A short, readable summary of a task's needs, for the panel and /mtd list.
 function ns.DescribeNeeds(task)
     local parts = {}
     for k, v in pairs(task.needs or {}) do

@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { load } = require("./lua.js");
 
-const TASKS = `SideQuestTasks = { generated = 1764000000, tasks = {
+const TASKS = `ModTodoTasks = { generated = 1764000000, tasks = {
   { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1764000000, text = "slow one" },
   { id = "A/2", addon = "AddonA", step = "2", rev = "r1", added = 1764000001, text = "slow two" },
   { id = "A/3", addon = "AddonA", step = "3", rev = "r1", added = 1764000002, text = "quick", quick = true },
@@ -12,7 +12,7 @@ const TASKS = `SideQuestTasks = { generated = 1764000000, tasks = {
 
 function game() {
   const g = load({ tasks: TASKS });
-  g.lua(`wow.loaded.AddonA = true; wow.now = 5000; SideQuestDB.dueAt = time() + 600
+  g.lua(`wow.loaded.AddonA = true; wow.now = 5000; ModTodoDB.dueAt = time() + 600
     function advance(s) wow.now = wow.now + s; for _, t in ipairs(wow.timers) do if not t.done and t.at <= wow.now then t.done = true; t.fn() end end end
     function tick() advance(10); wow.ticker.fn() end
     function popupIds() if not NS.popup then return "" end local t = {} for _, x in ipairs(NS.popup.tasks) do t[#t+1] = x.id end return table.concat(t, ",") end`);
@@ -27,7 +27,7 @@ test("a real login offers up to two tests, quick ones first, after settling", ()
   assert.strictEqual(g.lua(`return popupIds() .. " " .. NS.popup.trigger`), "A/3,A/4 login");
   assert.strictEqual(g.lua(`return NS.PanelTitle("login", 2)`), "Welcome back: 2 quick tests");
   // the next timed popup is about an hour away (the stub's random picks the minimum, 50 min)
-  assert.strictEqual(g.lua(`return tostring(SideQuestDB.dueAt - time())`), "3000");
+  assert.strictEqual(g.lua(`return tostring(ModTodoDB.dueAt - time())`), "3000");
 });
 
 test("a /reload offers nothing at login", () => {
@@ -49,6 +49,6 @@ test("the login popup waits for a quiet moment, and gives up after 10 minutes", 
 
 test("turning login tests off skips them", () => {
   const g = game();
-  g.lua(`SideQuestDB.opts.loginTests = false; fire("PLAYER_ENTERING_WORLD", true, false); advance(40); tick()`);
+  g.lua(`ModTodoDB.opts.loginTests = false; fire("PLAYER_ENTERING_WORLD", true, false); advance(40); tick()`);
   assert.strictEqual(g.lua(`return popupIds()`), "");
 });

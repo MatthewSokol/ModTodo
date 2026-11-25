@@ -1,4 +1,4 @@
-# SideQuest
+# Mod Todo
 
 A private, in-game to-do list of addon tests. It waits for moments when you're naturally free or in the right place, then offers one to five tests that fit that moment: "you just opened a mailbox, try mailing a stack", or "you're on your mage out in the wild, try conjuring".
 
@@ -6,31 +6,31 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 
 ## How it works
 
-- **Tasks come from your addon checklists.** Each addon's dev session queues its next-release test rows with `tools/queue.js`, tagged with the situation they need: a class, a mailbox, the AH, a city, a raid. `tools/build-tasks.js` writes them into `SideQuest/Tasks.lua`. The game only reads that file at login or `/reload`, so new tasks arrive whenever you next do one of those anyway. SideQuest never asks you to reload for them.
+- **Tasks come from your addon checklists.** Each addon's dev session queues its next-release test rows with `tools/queue.js`, tagged with the situation they need: a class, a mailbox, the AH, a city, a raid. `tools/build-tasks.js` writes them into `ModTodo/Tasks.lua`. The game only reads that file at login or `/reload`, so new tasks arrive whenever you next do one of those anyway. Mod Todo never asks you to reload for them.
 - **It pops up rarely and politely.** When you log on to a character (not on `/reload`), it offers one or two quick tests once you have settled in. After that, about once an hour, it offers a few more for your downtime. It waits until you've been out of combat for a while. It never pops up while you're dead, on a flight, in a cutscene, or casting or channeling. Typing in chat doesn't count: the panel never takes your keyboard focus. Fishing without a lure is the exception: that counts as downtime, so a single quick test may pop up. With a lure on the pole, it waits. Opening a mailbox, the AH, a vendor, the bank or a trainer, or entering a zone a task needs, offers the tasks that fit right away. Tasks that need a `/reload` only appear while you're resting in a city or inn.
 - **Five answers per task:**
-  - **Did it:** for tasks the addon can confirm itself. SideQuest watches the other addon's test journal and closes the task when it proves the step.
+  - **Did it:** for tasks the addon can confirm itself. Mod Todo watches the other addon's test journal and closes the task when it proves the step.
   - **Passed:** for tasks only your eyes can confirm. A task shows either Did it or Passed, never both.
   - **Failed:** always available, with a note.
-  - **Wrong scenario:** SideQuest got the situation wrong. It saves what it saw, so the task's tags get fixed.
+  - **Wrong scenario:** Mod Todo got the situation wrong. It saves what it saw, so the task's tags get fixed.
   - **Bad time:** hides the task for a few hours.
 - **It learns your batch size.** It starts from your setting (1–5 tasks per popup) and adjusts to how many you actually get through. It tracks this separately for cities, the open world and instances.
 - **Every answer saves the moment:** the time, zone, class and level, whether you're resting, in an instance or a group, whether you're mounted, which windows are open, and how long since your last fight. It never saves character, realm or player names.
 
 ## Commands
 
-`/sq` (or `/sidequest`):
+`/mtd` (or `/modtodo`):
 
 | Command | Does |
 |---|---|
-| `/sq now` | Show tests that fit right now (also a keybinding) |
-| `/sq list` | List open tasks and whether each fits right now |
-| `/sq status` | When the next popup is due, the learned batch size, and counts |
-| `/sq settings` or `/sq options` | Settings |
-| `/sq log off\|basic\|verbose` | Chat logging |
-| `/sq export` | Your results as text to copy, for helpers without the tools |
-| `/sq test` | Self-tests |
+| `/mtd now` | Show tests that fit right now (also a keybinding) |
+| `/mtd list` | List open tasks and whether each fits right now |
+| `/mtd status` | When the next popup is due, the learned batch size, and counts |
+| `/mtd settings` or `/mtd options` | Settings |
+| `/mtd log off\|basic\|verbose` | Chat logging |
+| `/mtd export` | Your results as text to copy, for helpers without the tools |
+| `/mtd test` | Self-tests |
 
 ## For helpers
 
-Install the zip you were sent; it includes the tasks. After playing, either send the `WTF\Account\<account>\SavedVariables\SideQuest.lua` file, or type `/sq export` and paste the text.
+Install the zip you were sent; it includes the tasks. After playing, either send the `WTF\Account\<account>\SavedVariables\ModTodo.lua` file, or type `/mtd export` and paste the text.

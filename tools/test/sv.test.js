@@ -5,7 +5,7 @@ const { parseLuaAssignments, arr } = require("../sv.js");
 
 test("parses a SavedVariables file", () => {
   const src = [
-    "SideQuestDB = {",
+    "ModTodoDB = {",
     '\t["results"] = {',
     '\t\t{ ["answer"] = "passed", ["t"] = 1764000000, ["note"] = "a \\"quoted\\" note" }, -- [1]',
     "\t},",
@@ -13,9 +13,9 @@ test("parses a SavedVariables file", () => {
     "}",
   ].join("\n");
   const sv = parseLuaAssignments(src);
-  const r = arr(sv.SideQuestDB.results);
+  const r = arr(sv.ModTodoDB.results);
   assert.strictEqual(r.length, 1);
   assert.strictEqual(r[0].answer, "passed");
   assert.strictEqual(r[0].note, 'a "quoted" note');
-  assert.strictEqual(sv.SideQuestDB.learn.rest.avg, 2.5);
+  assert.strictEqual(sv.ModTodoDB.learn.rest.avg, 2.5);
 });

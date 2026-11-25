@@ -1,6 +1,6 @@
 -- When to offer tests: a timed popup every gapMin-gapMax minutes, and right away when a window or place
 -- a task waits for comes up. Never in or just after combat, dead, on a taxi, in a cutscene or mid-cast.
--- Typing in chat is not activity: the panel never takes keyboard focus, and /sq commands are typed in chat.
+-- Typing in chat is not activity: the panel never takes keyboard focus, and /mtd commands are typed in chat.
 local _, ns = ...
 
 local TICK = 10              -- seconds between checks
@@ -71,7 +71,7 @@ function ns.Tick()
     local ok, _, semi = ns.CanInterrupt()
     if not ok then return end
     local light = semi and SEMI or nil
-    local db = SideQuestDB
+    local db = ModTodoDB
     if ns.restorePending then -- the popup that was open before a /reload comes back first
         ns.restorePending = nil
         if ns.RestorePopup() then return end
@@ -109,7 +109,7 @@ table.insert(ns.onFrameOpened, function(kind)
 end)
 
 ns.WhenLoaded(function()
-    local db = SideQuestDB
+    local db = ModTodoDB
     db.dueAt = math.max(db.dueAt or 0, time() + LOGIN_GRACE)
     ns.restorePending = db.openPopup ~= nil
     ns.ticker = C_Timer.NewTicker(TICK, ns.Tick)
@@ -125,7 +125,7 @@ ns.commands.now = { help = "show tests that fit right now", fn = function()
     local ok, why = ns.CanInterrupt()
     if not ok and why ~= "just out of combat" then ns.Print("not now: " .. why) return end
     if ns.popup then if ns.ShowPanel then ns.ShowPanel(ns.popup) end return end
-    if not ns.Pop("manual") then ns.Print("no open tests fit right now. /sq list shows why.") end
+    if not ns.Pop("manual") then ns.Print("no open tests fit right now. /mtd list shows why.") end
 end }
 
 ns.commands.list = { help = "open tests and whether each fits now", fn = function()
@@ -145,12 +145,12 @@ end }
 
 ns.commands.status = { help = "next popup, batch size and counts", fn = function()
     local c = ns.Counts()
-    local due = (SideQuestDB.dueAt or 0) - time()
+    local due = (ModTodoDB.dueAt or 0) - time()
     ns.Print(string.format("%d open, %d done, %d waiting for proof, %d failed. Next timed popup in %d min.",
         c.open, c.done, c.claimed, c.failed, math.max(0, math.floor(due / 60))))
     local parts = {}
     for _, b in ipairs({ "rest", "field", "instance" }) do parts[#parts + 1] = b .. " " .. ns.BatchSize(b) end
     ns.Print("tests per popup (" .. (ns.Opt("learn") and "learned" or "fixed") .. "): " .. table.concat(parts, ", "))
-    local gen = SideQuestTasks and SideQuestTasks.generated
+    local gen = ModTodoTasks and ModTodoTasks.generated
     if gen then ns.Print("tasks built " .. date("%Y-%m-%d %H:%M", gen) .. ".") end
 end }

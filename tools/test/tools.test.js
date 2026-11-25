@@ -7,15 +7,15 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const TOOLS = path.join(__dirname, "..");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sidequest-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "modtodo-"));
 const wow = path.join(tmp, "wow");
-const addonDir = path.join(wow, "_forever_", "Interface", "AddOns", "SideQuest");
+const addonDir = path.join(wow, "_forever_", "Interface", "AddOns", "ModTodo");
 const svDir = path.join(wow, "_forever_", "WTF", "Account", "ACCOUNT1", "SavedVariables");
 fs.mkdirSync(addonDir, { recursive: true });
 fs.mkdirSync(svDir, { recursive: true });
-const env = { ...process.env, SIDEQUEST_DATA: path.join(tmp, "data"), WOW_ROOT: wow };
+const env = { ...process.env, MODTODO_DATA: path.join(tmp, "data"), WOW_ROOT: wow };
 const run = (tool, ...a) => execFileSync(process.execPath, [path.join(TOOLS, tool), ...a], { env, encoding: "utf8" });
-const repoTasks = path.join(TOOLS, "..", "SideQuest", "Tasks.lua");
+const repoTasks = path.join(TOOLS, "..", "ModTodo", "Tasks.lua");
 const before = fs.existsSync(repoTasks) ? fs.readFileSync(repoTasks) : null;
 test.after(() => { if (before) fs.writeFileSync(repoTasks, before); else fs.rmSync(repoTasks, { force: true }); fs.rmSync(tmp, { recursive: true, force: true }); });
 
@@ -40,7 +40,7 @@ test("queue rejects unknown needs and frames", () => {
 test("harvest prints answers once and marks the queue", () => {
   const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
   const rev = q.tasks.find((t) => t.id === "AddonA/2.2.1").rev;
-  fs.writeFileSync(path.join(svDir, "SideQuest.lua"), `SideQuestDB = {
+  fs.writeFileSync(path.join(svDir, "ModTodo.lua"), `ModTodoDB = {
     ["results"] = {
       { ["id"] = "AddonA/2.2.1", ["addon"] = "AddonA", ["step"] = "2.2.1", ["rev"] = "${rev}", ["answer"] = "passed", ["t"] = 1764000000,
         ["ctx"] = { ["class"] = "MAGE", ["level"] = 40, ["rest"] = true, ["instance"] = "none", ["zone"] = "Somewhere", ["frames"] = "mail" } },
@@ -63,3 +63,4 @@ test("harvest prints answers once and marks the queue", () => {
   assert.match(run("queue.js", "list", "--all"), /done\s+AddonA\/2\.2\.1/);
   assert.doesNotMatch(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /2\.2\.1/);
 });
+

@@ -1,14 +1,14 @@
-// Loads SideQuest's Lua files (in TOC order) into fengari with tools/test/stub.lua standing in for the game.
+// Loads ModTodo's Lua files (in TOC order) into fengari with tools/test/stub.lua standing in for the game.
 // fengari is Lua 5.3; the addon sticks to what 5.1 and 5.3 share.
 const fs = require("fs");
 const path = require("path");
 const { lua, lauxlib, lualib, to_luastring } = require("fengari");
 
 const ROOT = path.join(__dirname, "..", "..");
-const ADDON = path.join(ROOT, "SideQuest");
+const ADDON = path.join(ROOT, "ModTodo");
 
 function tocFiles() {
-  return fs.readFileSync(path.join(ADDON, "SideQuest.toc"), "utf8").split(/\r?\n/)
+  return fs.readFileSync(path.join(ADDON, "ModTodo.toc"), "utf8").split(/\r?\n/)
     .map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && l.endsWith(".lua"));
 }
 
@@ -34,11 +34,11 @@ function load({ tasks } = {}) {
   if (tasks) run(L, tasks, "Tasks.lua");
   for (const f of tocFiles()) {
     if (f === "Tasks.lua") continue;
-    lua.lua_pushstring(L, to_luastring("SideQuest"));
+    lua.lua_pushstring(L, to_luastring("ModTodo"));
     lua.lua_getglobal(L, to_luastring("NS"));
     run(L, fs.readFileSync(path.join(ADDON, f), "utf8"), f, 2);
   }
-  run(L, 'fire("ADDON_LOADED", "SideQuest"); fire("PLAYER_LOGIN")', "login");
+  run(L, 'fire("ADDON_LOADED", "ModTodo"); fire("PLAYER_LOGIN")', "login");
   return { L, lua: (src) => run(L, src, "test") };
 }
 

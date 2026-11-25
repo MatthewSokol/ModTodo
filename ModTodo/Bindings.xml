@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="MODTODO_NOW" header="MODTODO" category="ADDONS">
+        SlashCmdList.MODTODO("now")
+    </Binding>
+</Bindings>

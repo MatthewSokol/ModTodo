@@ -1,4 +1,4 @@
--- Self-tests: /sq test. Read-only and quick: they never pop up, answer tasks or change saved data.
+-- Self-tests: /mtd test. Read-only and quick: they never pop up, answer tasks or change saved data.
 local _, ns = ...
 
 local tests = {}

@@ -1,5 +1,0 @@
-<Bindings>
-    <Binding name="SIDEQUEST_NOW" header="SIDEQUEST" category="ADDONS">
-        SlashCmdList.SIDEQUEST("now")
-    </Binding>
-</Bindings>

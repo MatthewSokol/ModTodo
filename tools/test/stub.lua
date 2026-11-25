@@ -1,10 +1,10 @@
--- A tiny stand-in for the WoW API, enough to load SideQuest's files and run their logic outside the game.
+-- A tiny stand-in for the WoW API, enough to load ModTodo's files and run their logic outside the game.
 -- Tests change `wow` (the fake world) and call `fire(event, ...)` to deliver events.
 unpack = unpack or table.unpack
 wow = {
     now = 1000, epoch = 1764000000, class = "MAGE", level = 40, faction = "Alliance", zone = "Stormwind City",
     subzone = "Trade District", mapID = 1453, resting = true, instance = "none", raid = false, group = false,
-    mounted = false, dead = false, taxi = false, combat = false, items = {}, spells = {}, loaded = { SideQuest = true },
+    mounted = false, dead = false, taxi = false, combat = false, items = {}, spells = {}, loaded = { ModTodo = true },
     printed = {}, timers = {},
 }
 

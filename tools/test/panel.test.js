@@ -18,19 +18,19 @@ test("Failed needs a note; answering everything closes the panel and learns", ()
   assert.strictEqual(g.lua(`return tostring(NS.popup.answers["A/1"])`), "nil");
   g.lua(`row(1).edit:SetText("  nothing happened "); row(1).edit:GetScript("OnEnterPressed")(row(1).edit)`);
   g.lua(`row(2).buttons.did:Click(); advance(2)`);
-  const out = g.lua(`local r = SideQuestDB.results
-    return table.concat({ r[1].answer, r[1].note, r[2].answer, tostring(r[2].proven), tostring(NS.popup), tostring(SideQuestDB.learn.rest ~= nil) }, ",")`);
+  const out = g.lua(`local r = ModTodoDB.results
+    return table.concat({ r[1].answer, r[1].note, r[2].answer, tostring(r[2].proven), tostring(NS.popup), tostring(ModTodoDB.learn.rest ~= nil) }, ",")`);
   assert.strictEqual(out, "failed,nothing happened,did,false,nil,true");
 });
 
 test("the X counts what's left as Bad time; combat hides, quiet brings it back", () => {
   const g = popped();
   g.lua(`fire("PLAYER_REGEN_DISABLED"); wow.combat = true`);
-  assert.strictEqual(g.lua(`return tostring(SideQuestPanel:IsShown())`), "false");
+  assert.strictEqual(g.lua(`return tostring(ModTodoPanel:IsShown())`), "false");
   g.lua(`wow.combat = false; fire("PLAYER_REGEN_ENABLED"); advance(25); wow.ticker.fn()`);
-  assert.strictEqual(g.lua(`return tostring(SideQuestPanel:IsShown())`), "true");
+  assert.strictEqual(g.lua(`return tostring(ModTodoPanel:IsShown())`), "true");
   g.lua(`row(1).buttons.passed:Click()`);
-  const out = g.lua(`SideQuestPanel.close:Click(); local r = SideQuestDB.results
+  const out = g.lua(`ModTodoPanel.close:Click(); local r = ModTodoDB.results
     return r[#r].id .. " " .. r[#r].answer .. " " .. tostring(NS.popup)`);
   assert.strictEqual(out, "A/2 bad nil");
 });

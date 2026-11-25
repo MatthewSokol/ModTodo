@@ -13,17 +13,17 @@
       "npm ci"
     ],
     "check": [
-      "node \"{skills}/wow-mod-dev/scripts/check-brackets.js\" SideQuest"
+      "node \"{skills}/wow-mod-dev/scripts/check-brackets.js\" ModTodo"
     ],
     "test": [
       "node --test tools/test/"
     ],
     "tryout": [
       "node tools/build-tasks.js",
-      "node \"{skills}/wow-mod-dev/scripts/install.js\" SideQuest"
+      "node \"{skills}/wow-mod-dev/scripts/install.js\" ModTodo"
     ],
     "verify": [
-      "node \"{skills}/wow-mod-dev/scripts/install.js\" --verify SideQuest"
+      "node \"{skills}/wow-mod-dev/scripts/install.js\" --verify ModTodo"
     ],
     "changeTests": [
       "node --test tools/test/"

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Reads what SideQuest saved (at logout or /reload) and prints the answers, per addon. Read-only on the
+// Reads what ModTodo saved (at logout or /reload) and prints the answers, per addon. Read-only on the
 // game's files, safe any time.
 //
 //   node tools/harvest.js --addon VendorFlip [--all] [--json]   new answers for that addon, then remembered as read
-//   node tools/harvest.js [--sv <path to SideQuest.lua>]         every addon's answers, a report only: nothing is
+//   node tools/harvest.js [--sv <path to ModTodo.lua>]         every addon's answers, a report only: nothing is
 //                                                                marked read, so each addon's session still sees its own
 //
 // What's been read is kept per addon, so one addon's session never hides another addon's answers.
@@ -21,7 +21,7 @@ const flag = (k) => args.includes("--" + k);
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
 const SEEN = path.join(DATA, "harvested.json");
 
-// Every account's SideQuest.lua across the installed clients (or the one given).
+// Every account's ModTodo.lua across the installed clients (or the one given).
 function files() {
   if (opt("sv")) return [opt("sv")];
   const out = [];
@@ -29,7 +29,7 @@ function files() {
     const acc = path.join(c, "WTF", "Account");
     if (!fs.existsSync(acc)) continue;
     for (const a of fs.readdirSync(acc)) {
-      const p = path.join(acc, a, "SavedVariables", "SideQuest.lua");
+      const p = path.join(acc, a, "SavedVariables", "ModTodo.lua");
       if (fs.existsSync(p)) out.push(p);
     }
   }
@@ -48,7 +48,7 @@ const key = (r) => `${r.t}|${r.id}|${r.answer}`;
 const results = [];
 const learned = [];
 for (const f of files()) {
-  const db = load(f).SideQuestDB;
+  const db = load(f).ModTodoDB;
   if (!db) continue;
   for (const r of arr(db.results)) if (!seen.has(key(r)) && (!opt("addon") || r.addon === opt("addon"))) results.push(r);
   if (db.learn) learned.push(db.learn);

@@ -9,11 +9,11 @@ local rows = {}
 local lastTouch, hiddenByCombat = 0, false
 
 local BUTTONS = {
-    { key = "did", label = "Did it", w = 62, tip = "You did it. SideQuest watches the addon's test journal to confirm it worked." },
+    { key = "did", label = "Did it", w = 62, tip = "You did it. Mod Todo watches the addon's test journal to confirm it worked." },
     { key = "passed", label = "Passed", w = 62, tip = "You did it, and it worked as described." },
     { key = "failed", label = "Failed", w = 58, note = "What went wrong?", tip = "It didn't work. Write what happened (Enter saves, Esc cancels)." },
     { key = "wrong", label = "Wrong scenario", w = 108, note = "What's wrong about the timing? (optional)", optional = true,
-        tip = "This test doesn't fit who you're playing or where you are. SideQuest saves what it saw, so the task's tags get fixed, and won't offer it here again." },
+        tip = "This test doesn't fit who you're playing or where you are. Mod Todo saves what it saw, so the task's tags get fixed, and won't offer it here again." },
     { key = "bad", label = "Bad time", w = 66, tip = "Not now. Hides this test for a few hours." },
 }
 local DONE_TEXT = {
@@ -183,12 +183,12 @@ function Layout()
         y = y - h - 12
     end
     for i = #p.tasks + 1, #rows do rows[i]:Hide() end
-    title:SetText(open == 0 and "SideQuest: all done, thanks!" or ns.PanelTitle(p.trigger, open))
+    title:SetText(open == 0 and "Mod Todo: all done, thanks!" or ns.PanelTitle(p.trigger, open))
     panel:SetHeight(-y + PAD - 6)
 end
 
 local function Build()
-    panel = CreateFrame("Frame", "SideQuestPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    panel = CreateFrame("Frame", "ModTodoPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     panel:SetWidth(W)
     panel:SetFrameStrata("MEDIUM")
     panel:SetClampedToScreen(true)
@@ -199,7 +199,7 @@ local function Build()
     panel:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local point, _, rel, x, y = self:GetPoint()
-        SideQuestDB.pos = { point, rel, x, y }
+        ModTodoDB.pos = { point, rel, x, y }
     end)
     panel:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -207,11 +207,11 @@ local function Build()
     })
     panel:SetBackdropColor(0.05, 0.06, 0.08, 0.92)
     panel:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
-    local pos = SideQuestDB.pos
+    local pos = ModTodoDB.pos
     if pos then panel:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else panel:SetPoint("RIGHT", UIParent, "RIGHT", -40, 80) end
 
     local icon = panel:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture("Interface\\AddOns\\SideQuest\\Icon")
+    icon:SetTexture("Interface\\AddOns\\ModTodo\\Icon")
     icon:SetSize(18, 18)
     icon:SetPoint("TOPLEFT", PAD, -9)
     title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
