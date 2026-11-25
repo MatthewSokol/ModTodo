@@ -41,3 +41,13 @@ test("not fishing: the normal batch", () => {
   g.lua(`tick()`);
   assert.strictEqual(g.lua(`return popupIds()`), "A/1,A/2,A/3");
 });
+
+test("a task that needs fishing waits until you fish, then comes first", () => {
+  const g = load({ tasks: TASKS.replace(`text = "another" }`, `text = "fish", needs = { fishing = true } }`) });
+  g.lua(`wow.loaded.AddonA = true; wow.now = 5000; ModTodoDB.dueAt = time() + 600
+    function tick() wow.now = wow.now + 10; wow.ticker.fn() end`);
+  g.lua(`tick()`);
+  assert.strictEqual(g.lua(`return NS.popup and NS.popup.tasks[1].id or ""`), "", "not fishing: not offered");
+  g.lua(`wow.channel = "Fishing"; tick()`);
+  assert.strictEqual(g.lua(`return NS.popup.tasks[1].id .. " " .. #NS.popup.tasks .. " " .. NS.popup.trigger`), "A/3 1 place");
+});

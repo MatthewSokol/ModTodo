@@ -139,6 +139,8 @@ local NEEDS = {
     end },
     group = { 1, function(v, c) return AnyIs(v, c.group) end },
     mounted = { 0, function(v, c) return c.mounted == (v and true or false) end },
+    -- fishing right now (only plain fishing can be interrupted: with a lure on, nothing pops up)
+    fishing = { 4, function(v, c) return (c.activity ~= nil and c.activity:find("fishing", 1, true) ~= nil) == (v and true or false) end },
     item = { 1, function(v) -- "itemID" or "itemID:count", several separated by commas (all needed)
         for _, it in ipairs(List(v)) do
             local id, n = it:match("^(%d+):?(%d*)$")
@@ -176,7 +178,7 @@ end
 -- Situational tasks wait for a place or window; the scheduler offers them as soon as they fit.
 function ns.IsSituational(task)
     local n = task.needs or {}
-    return n.frame ~= nil or n.zone ~= nil or n.subzone ~= nil or n.instance ~= nil
+    return n.frame ~= nil or n.zone ~= nil or n.subzone ~= nil or n.instance ~= nil or n.fishing ~= nil
 end
 
 -- A short, readable summary of a task's needs, for the panel and /mtd list.

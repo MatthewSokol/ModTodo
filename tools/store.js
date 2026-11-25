@@ -10,7 +10,7 @@ const QUEUE = path.join(DATA, "queue.json");
 
 // The needs ModTodo understands (keep in step with NEEDS in ModTodo/Context.lua).
 const NEEDS = ["class", "level", "faction", "rest", "city", "wild", "reload", "instance", "zone", "subzone",
-  "frame", "group", "mounted", "item", "spell", "money", "addon"];
+  "frame", "group", "mounted", "fishing", "item", "spell", "money", "addon"];
 const FRAMES = ["mail", "auction", "merchant", "bank", "trainer", "trade", "flight", "guildbank"];
 
 function readQueue() {
@@ -52,7 +52,7 @@ function luaValue(v) {
   }
   return luaStr(v);
 }
-const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick"];
+const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick", "expect"];
 
 function tasksLua(q, now = Math.floor(Date.now() / 1000)) {
   const open = q.tasks.filter((t) => t.status === "open");
