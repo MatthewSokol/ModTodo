@@ -1,0 +1,51 @@
+// Once a day (from noon) you order your mods; the top ones' tests come first, and one can be Urgent.
+const test = require("node:test");
+const assert = require("node:assert");
+const { load } = require("./lua.js");
+
+const TASKS = `ModTodoTasks = { generated = 1, tasks = {
+  { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1, text = "a" },
+  { id = "B/1", addon = "AddonB", step = "1", rev = "r1", added = 2, text = "b" },
+  { id = "C/1", addon = "AddonC", step = "1", rev = "r1", added = 3, text = "c" },
+  { id = "C/2", addon = "AddonC", step = "2", rev = "r1", added = 4, text = "c mail", needs = { frame = "mail" } },
+} }`;
+
+function game(hour = 13) {
+  const g = load({ tasks: TASKS });
+  g.lua(`wow.loaded.AddonA = true; wow.loaded.AddonB = true; wow.loaded.AddonC = true
+    local realDate = date
+    date = function(fmt, t) if fmt == "%H" then return string.format("%02d", ${hour}) end return realDate(fmt, t) end
+    function order() return table.concat(NS.PrioAddons(), ",") end
+    function first() local c = NS.Candidates(NS.Snapshot("x")); return c[1].task.id end`);
+  return g;
+}
+
+test("arrows reorder the mods, and the top mod's tests come first", () => {
+  const g = game();
+  assert.strictEqual(g.lua(`return order()`), "AddonA,AddonB,AddonC");
+  assert.strictEqual(g.lua(`return first()`), "A/1", "unordered: oldest first");
+  g.lua(`NS.ShowPriority("manual"); NS.MoveAddon("AddonC", -1); NS.MoveAddon("AddonC", -1)`);
+  assert.strictEqual(g.lua(`return order()`), "AddonC,AddonA,AddonB");
+  assert.strictEqual(g.lua(`return tostring(NS.MoveAddon("AddonC", -1))`), "false", "already on top");
+  assert.strictEqual(g.lua(`return first()`), "C/1");
+});
+
+test("only one mod is urgent, and urgent beats an open window for another mod", () => {
+  const g = game();
+  g.lua(`NS.ShowPriority("manual"); NS.SetUrgent("AddonA"); NS.SetUrgent("AddonB")`);
+  assert.strictEqual(g.lua(`return ModTodoDB.prio.urgent`), "AddonB");
+  g.lua(`fire("MAIL_SHOW")`);
+  assert.strictEqual(g.lua(`return first()`), "B/1");
+  g.lua(`NS.SetUrgent("AddonB")`);
+  assert.strictEqual(g.lua(`return tostring(ModTodoDB.prio.urgent)`), "nil", "clicking it again clears it");
+});
+
+test("asked once a day, not before noon", () => {
+  const morning = game(10);
+  assert.strictEqual(morning.lua(`return tostring(NS.PrioDue())`), "false");
+  const g = game(12);
+  assert.strictEqual(g.lua(`return tostring(NS.PrioDue())`), "true");
+  g.lua(`ModTodoDB.dueAt = time() + 600; wow.now = wow.now + 10; wow.ticker.fn()`);
+  assert.strictEqual(g.lua(`return tostring(NS.PriorityShown())`), "true", "the tick asks");
+  assert.strictEqual(g.lua(`return tostring(NS.PrioDue())`), "false", "once today");
+});

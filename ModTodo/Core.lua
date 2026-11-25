@@ -7,6 +7,7 @@ ns.VERSION = (Meta and Meta(ADDON_NAME, "Version")) or "?"
 ns.DEFAULTS = {
     perPopup = 3,       -- starting batch size, and what learning resets to when you change it
     learn = true,       -- adjust the batch size to how many tasks you actually answer
+    dailyPrio = true,   -- once a day, from noon, ask which mods ship next
     gapMin = 50,        -- minutes between timed popups: a random gap in [gapMin, gapMax], about an hour
     gapMax = 70,
     loginTests = true,  -- one or two quick tests when you log on to a character
@@ -86,7 +87,7 @@ end
 -- ---- slash commands ----
 -- Modules add subcommands: ns.commands.now = { help = "...", fn = function(rest) end }.
 ns.commands = {}
-local ORDER = { "now", "list", "status", "settings", "log", "export", "test" }
+local ORDER = { "now", "list", "status", "priority", "settings", "log", "export", "test" }
 
 local function Help()
     ns.Print("commands (/mtd or /modtodo):")
@@ -111,6 +112,7 @@ SlashCmdList.MODTODO = function(msg)
     local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = cmd:lower()
     if cmd == "options" then cmd = "settings" end
+    if cmd == "prio" or cmd == "order" then cmd = "priority" end
     local c = ns.commands[cmd]
     if c then c.fn(rest) else Help() end
 end

@@ -68,6 +68,7 @@ function ns.Tick()
         if ns.PanelResume then ns.PanelResume() end -- back after combat, once things are quiet
         return
     end
+    if ns.PriorityShown and ns.PriorityShown() then return end -- one window at a time
     local ok, _, semi = ns.CanInterrupt()
     if not ok then return end
     local light = semi and SEMI or nil
@@ -85,6 +86,8 @@ function ns.Tick()
         ns.loginAt = nil
         if ns.popup then return end
     end
+    -- Once a day, from noon: which mods ship next? Not mid-fishing or in an instance.
+    if ns.Opt("dailyPrio") and not semi and not IsInInstance() and ns.PrioDue() then ns.ShowPriority("daily") return end
     if ns.Opt("opportunities") and ns.Pop("place", FreshSituational, light) then return end
     if time() < (db.dueAt or 0) then return end
     -- Inside an instance only situational tasks (those that asked for it) interrupt.

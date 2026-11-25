@@ -14,6 +14,7 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
   - **Failed:** always available, with a note.
   - **Wrong scenario:** Mod Todo got the situation wrong. It saves what it saw, so the task's tags get fixed.
   - **Bad time:** hides the task for a few hours.
+- **You pick which mods ship next.** Once a day, from noon and at a quiet moment, a small window lists the mods that have tests waiting. Order them with the arrows and mark one Urgent if you like. The top three mods' tests come first, and an Urgent mod's tests come before anything else, even a test waiting for the window you just opened. The dev sessions see your order too, through `tools/harvest.js`.
 - **It learns your batch size.** It starts from your setting (1–5 tasks per popup) and adjusts to how many you actually get through. It tracks this separately for cities, the open world and instances.
 - **Every answer saves the moment:** the time, zone, class and level, whether you're resting, in an instance or a group, whether you're mounted, which windows are open, and how long since your last fight. It never saves character, realm or player names.
 
@@ -26,6 +27,7 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 | `/mtd now` | Show tests that fit right now (also a keybinding) |
 | `/mtd list` | List open tasks and whether each fits right now |
 | `/mtd status` | When the next popup is due, the learned batch size, and counts |
+| `/mtd priority` | Order your mods for the next rollout (also asked once a day, and a button in settings) |
 | `/mtd settings` or `/mtd options` | Settings |
 | `/mtd log off\|basic\|verbose` | Chat logging |
 | `/mtd export` | Your results as text to copy, for helpers without the tools |

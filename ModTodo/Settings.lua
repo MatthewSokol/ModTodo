@@ -120,6 +120,13 @@ local function Build()
     Check("loginTests", "One or two quick tests when I log in", "When you log on to a character (not on /reload), offer up to two quick tests once you've settled in, then fall into the timed rhythm.")
     Check("opportunities", "Offer tests when the moment comes", "When you open a mailbox, the auction house, a vendor, the bank or a trainer, or reach a zone or instance a test waits for, offer those tests right away instead of waiting for the timer.")
     Check("sound", "Play a sound when tests pop up", "A quiet page-turn sound.")
+    Check("dailyPrio", "Ask me daily which mods ship next", "Once a day, from noon and at a quiet moment, a small list of your mods to order with arrows, one marked Urgent. Their tests come first. Also /mtd priority.")
+    local prio = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    prio:SetSize(140, 22)
+    prio:SetPoint("TOPLEFT", 18, y)
+    prio:SetText("Order my mods...")
+    prio:SetScript("OnClick", function() ns.ShowPriority("settings") end)
+    y = y - 32
 
     Drop("Chat logging", "ModTodoLog", function()
         local t = {

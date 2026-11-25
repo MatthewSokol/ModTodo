@@ -31,4 +31,5 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 - `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
 - `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
 - `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
+- The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.
 - After the user plays: `node ~/code/ModTodo/tools/harvest.js --addon <Folder>`. Passed and proven rows can be ticked on the checklist; Failed is a Problem on that row; Wrong scenario means fix the task's needs and `add` it again.
