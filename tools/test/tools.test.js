@@ -64,3 +64,8 @@ test("harvest prints answers once and marks the queue", () => {
   assert.doesNotMatch(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /2\.2\.1/);
 });
 
+test("migrate-sidequest renames the saved data and task ids", () => {
+  const { rename } = require("../migrate-sidequest.js");
+  const out = rename(`SideQuestDB = { state = { ["SideQuest/2.2.6"] = { status = "done" } }, results = { { addon = "SideQuest" }, { addon = "VendorFlip" } } }`);
+  assert.strictEqual(out, `ModTodoDB = { state = { ["ModTodo/2.2.6"] = { status = "done" } }, results = { { addon = "ModTodo" }, { addon = "VendorFlip" } } }`);
+});
