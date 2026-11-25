@@ -209,8 +209,31 @@ function ns.Answer(task, answer, note)
         if answer ~= "bad" then p.answered = p.answered + 1 end
     end
     ns.Log("verbose", task.id .. ": " .. ns.ANSWERS[answer])
+    ns.Beacon(task.id .. " " .. answer .. ((note and note ~= "") and (": " .. note) or ""))
     ns.CheckAddonDone(task.addon)
 end
+
+-- ---- chat log beacon ----
+-- With the chatLog option, your first answer each session turns on the game's own chat log (what
+-- /chatlog does), and every answer leaves one "[MTD] ..." line in chat, so tools/chatlog.js on the
+-- desktop sees it within minutes instead of at logout. Nothing else in the log is read.
+local beaconOn = false
+function ns.Beacon(msg)
+    if not ns.Opt("chatLog") or not LoggingChat then return end
+    if not beaconOn then
+        beaconOn = true
+        if not LoggingChat() then
+            LoggingChat(true)
+            ns.Print("chat log on, so Claude sees your answers right away. /chatlog turns it off.")
+        end
+    end
+    DEFAULT_CHAT_FRAME:AddMessage("|cff888888[MTD] " .. msg .. "|r")
+end
+
+ns.commands.ping = { help = "leave a test line in the chat log", fn = function()
+    if not ns.Opt("chatLog") then ns.Print("the chat log option is off (/mtd settings).") return end
+    ns.Beacon("ping " .. date("%H:%M:%S") .. " " .. time())
+end }
 
 -- When the last of an addon's tests passes (every one done, none failed or waiting for proof), say so,
 -- big: it may be ready to ship. Once per addon per Tasks.lua build.

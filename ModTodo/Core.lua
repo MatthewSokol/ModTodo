@@ -8,6 +8,7 @@ ns.DEFAULTS = {
     perPopup = 3,       -- starting batch size, and what learning resets to when you change it
     learn = true,       -- adjust the batch size to how many tasks you actually answer
     dailyPrio = true,   -- once a day, from noon, ask which mods ship next
+    chatLog = true,     -- your first answer turns on the chat log; answers leave an [MTD] line for tools/chatlog.js
     gapMin = 50,        -- minutes between timed popups: a random gap in [gapMin, gapMax], about an hour
     gapMax = 70,
     loginTests = true,  -- one or two quick tests when you log on to a character
@@ -87,7 +88,7 @@ end
 -- ---- slash commands ----
 -- Modules add subcommands: ns.commands.now = { help = "...", fn = function(rest) end }.
 ns.commands = {}
-local ORDER = { "now", "list", "status", "priority", "settings", "log", "export", "test" }
+local ORDER = { "now", "list", "status", "priority", "settings", "log", "ping", "export", "test" }
 
 local function Help()
     ns.Print("commands (/mtd or /modtodo):")

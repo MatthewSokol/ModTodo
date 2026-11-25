@@ -33,3 +33,4 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 - `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
 - The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.
 - After the user plays: `node ~/code/ModTodo/tools/harvest.js --addon <Folder>`. Passed and proven rows can be ticked on the checklist; Failed is a Problem on that row; Wrong scenario means fix the task's needs and `add` it again.
+- While the user plays: `node ~/code/ModTodo/tools/chatlog.js --wait --addon <Folder>` as a background task exits on the next `[MTD]` answer line from the chat log, so a Failed can be worked on before logout. It reads only `[MTD]` lines, never other chat.

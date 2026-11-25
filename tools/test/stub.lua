@@ -105,4 +105,5 @@ function CloseDropDownMenus() end
 function UnitCastingInfo() return wow.cast end
 function UnitChannelInfo() return wow.channel end
 function GetWeaponEnchantInfo() return wow.lure or false end
+function LoggingChat(on) if on ~= nil then wow.chatlog = on and true or false end return wow.chatlog or false end
 function GetSpellInfo(id) if id == 7620 then return "Fishing" end end
