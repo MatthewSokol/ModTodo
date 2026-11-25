@@ -154,7 +154,8 @@ function Layout()
         r.text:SetText(task.text or "")
         local h = 12 + 2 + r.text:GetStringHeight()
         if answer then
-            r.done:SetText(DONE_TEXT[answer] or answer)
+            local shown = (answer == "failed" and ns.State(task).status == "done") and "passed" or answer -- an expected Failed
+            r.done:SetText(DONE_TEXT[shown] or shown)
             r.needs:Hide(); r.edit:Hide()
             for _, b in pairs(r.buttons) do b:Hide() end
             r.text:SetAlpha(0.5)
