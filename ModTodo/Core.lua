@@ -115,3 +115,28 @@ SlashCmdList.MODTODO = function(msg)
     if c then c.fn(rest) else Help() end
 end
 
+-- Two addons claiming one slash command means either may win, silently. Once everything has loaded,
+-- say so if another addon also claims /mtd, so you know /modtodo always reaches this one.
+function ns.SlashClashes()
+    local mine, found = SLASH_MODTODO1:lower(), {}
+    for key in pairs(SlashCmdList) do
+        if key ~= "MODTODO" then
+            for i = 1, 20 do
+                local cmd = _G["SLASH_" .. key .. i]
+                if not cmd then break end
+                if type(cmd) == "string" and cmd:lower() == mine then found[#found + 1] = key end
+            end
+        end
+    end
+    table.sort(found)
+    return found
+end
+ns.On("PLAYER_LOGIN", function()
+    C_Timer.After(5, function()
+        local found = ns.SlashClashes()
+        if #found > 0 then
+            ns.Print(string.format("|cffffaa00%s is also used by another addon (%s).|r If it opens something else, type /modtodo instead.",
+                SLASH_MODTODO1, table.concat(found, ", ")))
+        end
+    end)
+end)
