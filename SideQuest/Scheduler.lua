@@ -72,6 +72,10 @@ function ns.Tick()
     if not ok then return end
     local light = semi and SEMI or nil
     local db = SideQuestDB
+    if ns.restorePending then -- the popup that was open before a /reload comes back first
+        ns.restorePending = nil
+        if ns.RestorePopup() then return end
+    end
     -- Logging on to a character: one or two quick tests once things settle, then the hourly rhythm.
     if ns.loginAt and GetTime() >= ns.loginAt then
         local tooLate = GetTime() - ns.loginAt > LOGIN_WINDOW
@@ -107,6 +111,7 @@ end)
 ns.WhenLoaded(function()
     local db = SideQuestDB
     db.dueAt = math.max(db.dueAt or 0, time() + LOGIN_GRACE)
+    ns.restorePending = db.openPopup ~= nil
     ns.ticker = C_Timer.NewTicker(TICK, ns.Tick)
 end)
 

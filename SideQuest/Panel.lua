@@ -28,6 +28,7 @@ function ns.PanelTitle(trigger, n)
     local s = n == 1 and "" or "s"
     if trigger == "login" then return string.format("Welcome back: %d quick test%s", n, s) end
     if trigger == "timer" then return string.format("Some downtime? %d test%s to try", n, s) end
+    if trigger == "reload" then return string.format("Picking up where you left off: %d test%s", n, s) end
     if trigger == "manual" then return string.format("%d test%s for right now", n, s) end
     return string.format("While you're here: %d test%s", n, s) -- a window or place a test waited for
 end

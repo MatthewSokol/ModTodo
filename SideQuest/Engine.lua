@@ -7,6 +7,7 @@ local _, ns = ...
 local RESULTS_MAX = 1000
 local SNOOZE_BAD = 3 * 3600 -- "Bad time" hides a task this long
 local MAX_BATCH = 5
+local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes back if it's this recent
 
 ns.ANSWERS = { did = "Did it", passed = "Passed", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
 
@@ -203,6 +204,10 @@ function ns.Pop(trigger, filter, opts)
         picked[#picked + 1] = task
     end
     ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {}, noLearn = opts.noLearn }
+    -- remembered, so a test that asks for a /reload can still be answered after it
+    local ids = {}
+    for _, task in ipairs(picked) do ids[#ids + 1] = task.id end
+    SideQuestDB.openPopup = { ids = ids, at = time() }
     ns.Log("basic", string.format("%d test%s for you (%s).", #picked, #picked == 1 and "" or "s", trigger))
     if ns.ShowPanel then ns.ShowPanel(ns.popup) end
     return true
@@ -213,9 +218,20 @@ function ns.PopupDone()
     local p = ns.popup
     if not p then return end
     ns.popup = nil
+    SideQuestDB.openPopup = nil
     if p.noLearn then return end
     local quick = (GetTime() - p.shownAt) < 120
     ns.Learn(p.bucket, #p.tasks, p.answered, quick)
+end
+
+-- After a /reload (or a quick relog), bring back the popup that was open, minus what's been answered.
+function ns.RestorePopup()
+    local o = SideQuestDB.openPopup
+    SideQuestDB.openPopup = nil
+    if type(o) ~= "table" or type(o.ids) ~= "table" or time() - (o.at or 0) > RESTORE_MAX then return false end
+    local want = {}
+    for _, id in ipairs(o.ids) do want[id] = true end
+    return ns.Pop("reload", function(task) return want[task.id] end, { max = #o.ids, noLearn = true })
 end
 
 function ns.Counts()
