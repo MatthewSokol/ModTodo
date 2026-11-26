@@ -21,7 +21,7 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 
 ## Queueing tests from another addon's session
 
-When a unit of work adds rows to an addon's release checklist, queue the ones that can be tried while playing:
+Each mod's release checklist (`TESTING.md`, `docs/release-checklist.md` or `docs/RELEASE.md` in its repo) is the source of truth. `node ~/code/ModTodo/tools/checklists.js` shows, per mod, the playable rows not yet queued and queued tasks gone stale; `--addon <Folder>` lists that mod's rows; `checklists.js sync` closes tasks whose row was ticked or removed. When a unit of work adds rows, queue the ones that can be tried while playing:
 
 ```bash
 node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "<what to try, one sentence>" \

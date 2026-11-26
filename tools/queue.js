@@ -13,6 +13,7 @@
 // --quick marks a test that takes under a minute: the login popup offers those first.
 // --expect failed: the test is to click Failed (say, to try the note box); Failed with a note then counts as a pass.
 const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
+const { sig, rowFor } = require("./checklists.js");
 
 function parse(argv) {
   const o = { _: [], need: [] };
@@ -72,6 +73,9 @@ if (cmd === "add") {
   if (o.expect && o.expect !== "failed") fail("--expect takes only: failed");
   if (o.expect) t.expect = o.expect; else delete t.expect;
   if (o.build) t.build = o.build;
+  // the checklist row it came from, so checklists.js can tell when the row changes, is ticked or goes away
+  const row = rowFor(t.addon, t.step);
+  if (row) t.row = sig(row.text); else delete t.row;
   const rev = revOf(t);
   // a changed task is a new task: fresh answers, and only journal entries from now on prove it
   if (t.rev !== rev || t.status !== "open") { t.rev = rev; t.added = now(); t.status = "open"; }

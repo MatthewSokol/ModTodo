@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Each mod's release checklist is the source of truth for its tests. This reads them (TESTING.md,
+// docs/release-checklist.md or docs/RELEASE.md in the mod's repo) and lines them up with the queue.
+//
+//   node tools/checklists.js                  per mod: open rows, playable rows, queued, not yet queued, stale
+//   node tools/checklists.js --addon X        X's playable rows that aren't queued yet (to turn into tasks)
+//   node tools/checklists.js --addon X --all  every open row, playable or not
+//   node tools/checklists.js sync             close queued tasks whose row was ticked, retire ones whose row is gone
+//
+// "Playable" is a first cut: open rows outside the standing automated (1.x) and release (3.x+) stages,
+// not Claude's own (auto executed), and not about setup (test profiles, zips, the pipeline, publishing).
+// Read each one before queueing it; a row that changed since it was queued is listed as stale.
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { myMods, readQueue, writeQueue, buildTasks } = require("./store.js");
+
+const FILES = ["TESTING.md", "docs/release-checklist.md", "docs/RELEASE.md"];
+const SETUP = /<env>|wow-env|\bprofile\b|snapshot|restore|\.zip\b|\bzip\b|pipeline|## Interface|CurseForge|Wago|WoWInterface|\btag\b|release-check|checklist page|screenshot|changelog|README|\bgit\b|Override/i;
+
+const sig = (text) => crypto.createHash("sha1").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 8);
+
+function checklistOf(mod) {
+  for (const f of FILES) { const p = path.join(mod.dir, f); if (fs.existsSync(p)) return p; }
+  return null;
+}
+
+// "- [ ] 2.2.1.3 text `tags`" or "- 2.1.1 text" -> { id, text, ticked }
+function rows(file) {
+  const out = [];
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*[-*]\s+(?:\[([ xX])\]\s+)?(\d+(?:\.[0-9A-Za-z]+)+)\s+(.+?)\s*$/);
+    if (m) out.push({ id: m[2], text: m[3], ticked: /x/i.test(m[1] || "") });
+  }
+  return out;
+}
+const playable = (r) => !r.ticked && !/^(1|[3-9])\./.test(r.id) && !/auto executed/.test(r.text) && !SETUP.test(r.text);
+
+function rowFor(addon, step) {
+  const mod = myMods().find((m) => m.addon === addon);
+  const file = mod && checklistOf(mod);
+  return file ? rows(file).find((r) => r.id === step) || null : null;
+}
+
+// queued tasks vs the checklist: ticked rows, gone rows, rows changed since they were queued
+function stale(mod, list, q) {
+  const byId = new Map(list.map((r) => [r.id, r]));
+  const out = [];
+  for (const t of q.tasks) {
+    if (t.addon !== mod.addon || t.status !== "open") continue;
+    const r = byId.get(t.step);
+    if (!r) out.push({ t, why: "gone" });
+    else if (r.ticked) out.push({ t, why: "ticked" });
+    else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed" });
+  }
+  return out;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const opt = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
+  const addon = opt("--addon");
+  const q = readQueue();
+  const mods = myMods().filter((m) => !addon || m.addon === addon);
+  if (args[0] === "sync") {
+    let n = 0;
+    for (const mod of mods) {
+      const file = checklistOf(mod);
+      if (!file) continue;
+      for (const { t, why } of stale(mod, rows(file), q)) {
+        if (why === "changed") { console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
+        t.status = why === "ticked" ? "done" : "removed";
+        console.log(`${t.id}: ${t.status} (row ${why})`);
+        n++;
+      }
+    }
+    if (n) { writeQueue(q); buildTasks(); } else console.log("Nothing to close.");
+    return;
+  }
+  for (const mod of mods) {
+    const file = checklistOf(mod);
+    if (!file) { if (!addon) console.log(`${mod.addon.padEnd(28)} no checklist file`); continue; }
+    const list = rows(file);
+    const queued = new Set(q.tasks.filter((t) => t.addon === mod.addon && t.status !== "removed").map((t) => t.step));
+    const play = list.filter(playable);
+    const todo = play.filter((r) => !queued.has(r.id));
+    const st = stale(mod, list, q);
+    if (!addon) {
+      console.log(`${mod.addon.padEnd(28)} ${String(list.filter((r) => !r.ticked).length).padStart(3)} open, ${String(play.length).padStart(3)} playable, ` +
+        `${String(todo.length).padStart(3)} not queued${st.length ? `, ${st.length} stale` : ""}  (${path.relative(mod.dir, file)})`);
+      continue;
+    }
+    console.log(`${mod.addon}: ${path.relative(mod.dir, file)}`);
+    for (const r of args.includes("--all") ? list.filter((x) => !x.ticked) : todo) console.log(`  ${r.id.padEnd(12)} ${r.text}`);
+    for (const { t, why } of st) console.log(`  stale: ${t.id} (row ${why})`);
+  }
+}
+
+module.exports = { rows, playable, rowFor, sig, checklistOf };
+if (require.main === module) main();

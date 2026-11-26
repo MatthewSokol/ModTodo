@@ -72,7 +72,7 @@ function myMods(root = CODE) {
       // the plain name: no colour codes, no "(Mage Water & Food)" or "(Classic)" after it
       const title = m ? m[1].replace(/\|c[0-9a-fA-F]{8}|\|r/g, "").replace(/\s*\([^)]*\)\s*$/, "") : addon;
       const iface = ((src.match(/^## Interface:\s*(.+?)\s*$/m) || [])[1] || "").split(/[,\s]+/).map(Number).filter(Boolean);
-      seen.set(addon, { addon, title, iface });
+      seen.set(addon, { addon, title, iface, dir });
     }
   }
   return [...seen.values()];

@@ -82,3 +82,29 @@ test("migrate-sidequest renames the saved data and task ids", () => {
   const out = rename(`SideQuestDB = { state = { ["SideQuest/2.2.6"] = { status = "done" } }, results = { { addon = "SideQuest" }, { addon = "VendorFlip" } } }`);
   assert.strictEqual(out, `ModTodoDB = { state = { ["ModTodo/2.2.6"] = { status = "done" } }, results = { { addon = "ModTodo" }, { addon = "VendorFlip" } } }`);
 });
+
+test("checklists.js reads a mod's checklist, and sync closes tasks whose row was ticked or removed", () => {
+  const file = path.join(code, "RepoA", "TESTING.md");
+  fs.writeFileSync(file, [
+    "- [ ] 1.1 `pipeline.js loop` passes `auto executed · after each change`",
+    "- [ ] 2.1.2 Clean install: `<env> profile clean`",
+    "- [ ] 2.2.1 Mail a stack at a mailbox",
+    "- [ ] 2.2.2 Watch it work",
+    "- [ ] 2.2.3 Sell junk at a vendor",
+    "- 2.2.4 A row without a box",
+  ].join("\n"));
+  const out = run("checklists.js", "--addon", "AddonA");
+  assert.match(out, /2\.2\.3\s+Sell junk/);
+  assert.match(out, /2\.2\.4\s+A row without a box/);
+  assert.doesNotMatch(out, /1\.1|2\.1\.2|2\.2\.1 /, "automated, setup and queued rows are left out");
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.2.3", "--text", "Sell junk");
+  assert.match(run("queue.js", "list"), /AddonA\/2\.2\.3/);
+  fs.writeFileSync(file, "- [x] 2.2.3 Sell junk at a vendor\n- [ ] 2.2.4 A row without a box, reworded\n");
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.2.4", "--text", "Row");
+  fs.writeFileSync(file, "- [x] 2.2.3 Sell junk at a vendor\n- [ ] 2.2.4 A row reworded again\n");
+  const s = run("checklists.js", "sync");
+  assert.match(s, /AddonA\/2\.2\.3: done \(row ticked\)/);
+  assert.match(s, /AddonA\/2\.2\.4: its row changed/);
+  const list = run("queue.js", "list", "--all");
+  assert.match(list, /done\s+AddonA\/2\.2\.3/);
+});
