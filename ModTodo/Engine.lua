@@ -36,8 +36,10 @@ end
 
 -- ---- mod priorities (asked once a day) ----
 -- ModTodoDB.prio = { order = { "AddonA", ... }, urgent = "AddonA" or nil, day = "YYYY-MM-DD", at = time() }
-local URGENT_WEIGHT = 6           -- beats any one situational need (an open window is 5)
-local POSITION_WEIGHT = { 3, 2, 1 } -- the top three mods in your order
+local URGENT_WEIGHT = 10          -- beats any other mod's test, even one for the window you opened (5) from your top mod (4)
+local POSITION_WEIGHT = { 4, 3, 2 } -- the top three mods in your order (not counting the urgent one)
+-- every other mod you ordered gets less than 1, falling down the list: it never outweighs a situational
+-- need, but it breaks ties in your order
 local function Prio()
     ModTodoDB.prio = ModTodoDB.prio or { order = {} }
     return ModTodoDB.prio
@@ -112,8 +114,16 @@ end
 function ns.AddonWeight(addon)
     local p = Prio()
     if addon and p.urgent == addon then return URGENT_WEIGHT end
-    for i, a in ipairs(ns.PrioAddons()) do
-        if a == addon then return (p.at and POSITION_WEIGHT[i]) or 0 end
+    if not p.at or not addon then return 0 end
+    local ordered = {}
+    for _, a in ipairs(p.order) do ordered[a] = true end
+    if not ordered[addon] then return 0 end -- not ordered yet: no lift
+    local list, i = ns.PrioAddons(), 0
+    for _, a in ipairs(list) do
+        if a ~= p.urgent then
+            i = i + 1
+            if a == addon then return POSITION_WEIGHT[i] or (1 - (i - #POSITION_WEIGHT) / (#list + 1)) end
+        end
     end
     return 0
 end

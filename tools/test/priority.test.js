@@ -59,3 +59,21 @@ test("only this client's mods are listed, and their tasks too", () => {
   g.lua(`wow.iface = 11509`);
   assert.strictEqual(g.lua(`return table.concat(NS.PrioAddons(), ",")`), "Both,Cl,Old");
 });
+
+test("every mod you ordered lifts its tests: below the top three your order still breaks ties", () => {
+  const mods = ["M1", "M2", "M3", "M4", "M5", "M6"];
+  const tasks = mods.map((m, i) => `{ id = "${m}/v", addon = "${m}", step = "v", rev = "r", added = ${10 - i}, text = "v", needs = { frame = "merchant" } },`
+    + `{ id = "${m}/a", addon = "${m}", step = "a", rev = "r", added = ${10 - i}, text = "a" },`).join("\n");
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, tasks = { ${tasks} } }` });
+  g.lua(`for _, m in ipairs({ "M1", "M2", "M3", "M4", "M5", "M6" }) do wow.loaded[m] = true end
+    ModTodoDB.prio = { order = { "M1", "M2", "M3", "M4", "M5", "M6" }, at = 1 }
+    function ids() local t = {} for _, c in ipairs(NS.Candidates(NS.Snapshot("x"))) do t[#t + 1] = c.task.id end return table.concat(t, ",") end`);
+  // no window open: your order, top to bottom (M6 was queued first, so ties by age would put it first)
+  assert.strictEqual(g.lua(`return ids()`), "M1/a,M2/a,M3/a,M4/a,M5/a,M6/a");
+  g.lua(`fire("MERCHANT_SHOW")`);
+  assert.match(g.lua(`return ids()`), /^M1\/v,M2\/v,M3\/v,M4\/v,M5\/v,M6\/v,/, "the vendor's tests first, in your order");
+  // urgent beats even the top mod's vendor test, and the next mod takes the first slot's lift
+  g.lua(`NS.SetUrgent("M5")`);
+  assert.match(g.lua(`return ids()`), /^M5\/v,M5\/a,M1\/v,M2\/v,M3\/v,M4\/v,M6\/v/);
+  assert.strictEqual(g.lua(`return NS.AddonWeight("M1") .. " " .. NS.AddonWeight("M2") .. " " .. (NS.AddonWeight("M4") < 1 and "small" or "big")`), "4 3 small");
+});
