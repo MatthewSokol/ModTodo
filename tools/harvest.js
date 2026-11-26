@@ -9,17 +9,30 @@
 // What's been read is kept per addon, so one addon's session never hides another addon's answers.
 // --all shows that addon's answers again, read or not.
 //
+// Each addon's block ends with what to write back to its checklist rows (tick, add problem, fix needs,
+// check journal), with the row text. Only that mod's session writes its checklist.
+//
 // It also marks the queue: passed and proven tasks become done, failed ones failed, so the next Tasks.lua
 // leaves them out. Requeue a fixed task (queue.js add with new text, or reopen) for a re-test.
 const fs = require("fs");
 const path = require("path");
 const { load, arr } = require("./sv.js");
 const { DATA, readQueue, writeQueue, clients, buildTasks } = require("./store.js");
+const { rowFor } = require("./checklists.js");
 
 const args = process.argv.slice(2);
 const flag = (k) => args.includes("--" + k);
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
 const SEEN = path.join(DATA, "harvested.json");
+
+// An answer -> what to do on the checklist row. Bad time needs nothing.
+function writeBack(r) {
+  if (r.answer === "passed" || r.expected || (r.answer === "did" && r.proven)) return "tick";
+  if (r.answer === "failed" || (r.answer === "did" && r.journalFailed)) return "add problem";
+  if (r.answer === "wrong") return "fix needs";
+  if (r.answer === "did") return "check journal";
+  return null;
+}
 
 // Every account's ModTodo.lua across the installed clients (or the one given).
 function files() {
@@ -72,6 +85,14 @@ if (flag("json")) {
       const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer;
       console.log(`  ${String(r.step).padEnd(10)} ${(tag + (r.auto ? " auto" : "")).padEnd(22)} ${when(r.t)}  ${where(r.ctx)}` +
         (r.secs !== undefined ? `  ${r.secs}s` : "") + (r.note ? `\n             note: ${r.note}` : ""));
+    }
+    // what the mod's session writes back to its checklist (the source of truth), row by row
+    const todo = rs.map((r) => [writeBack(r), r]).filter(([w]) => w);
+    if (todo.length) console.log("  Write back to the checklist:");
+    for (const [w, r] of todo) {
+      const row = rowFor(addon, r.step);
+      console.log(`    ${w.padEnd(12)} ${String(r.step).padEnd(10)} ${row ? row.text : "(not on the checklist)"}` +
+        (w === "add problem" && r.note ? `\n                 problem: ${r.note}` : ""));
     }
   }
   if (!results.length) console.log("No new answers" + (opt("addon") ? ` for ${opt("addon")}` : "") + ".");
