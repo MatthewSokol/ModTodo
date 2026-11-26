@@ -7,6 +7,7 @@
 //   node tools/queue.js list [--addon VendorFlip] [--all]
 //   node tools/queue.js remove --addon VendorFlip --step 2.2.3      (also: done, reopen)
 //   node tools/queue.js needs                                       (what --need accepts)
+//   node tools/queue.js skip --addon VendorFlip --step 2.1.3 --why "needs a clean install"   (not a play test)
 //
 // --proof names the addon's SavedVariables table and the test-journal step id that proves the step;
 // with it the panel offers "Did it" and the journal can close the task by itself. Without it: "Passed".
@@ -82,6 +83,13 @@ if (cmd === "add") {
   if (!existing) q.tasks.push(t);
   changed = true;
   console.log(`${existing ? "updated" : "added"} ${t.id} (rev ${t.rev})`);
+} else if (cmd === "skip") {
+  // a checklist row that isn't a play test (setup, a gate, a second player): checklists.js stops offering it
+  if (!o.why) fail("--why is required: why this row isn't a play test");
+  const t = find(q, o) || q.tasks[q.tasks.push({ id: `${o.addon}/${o.step}`, addon: o.addon, step: o.step }) - 1];
+  t.status = "skipped"; t.why = o.why;
+  changed = true;
+  console.log(`${t.id}: skipped (${o.why})`);
 } else if (cmd === "remove" || cmd === "done" || cmd === "reopen") {
   const t = find(q, o);
   if (!t) fail(`no task ${o.addon}/${o.step}`);

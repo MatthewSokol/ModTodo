@@ -7,7 +7,7 @@
 //   node tools/checklists.js --addon X --all  every open row, playable or not
 //   node tools/checklists.js sync             close queued tasks whose row was ticked, retire ones whose row is gone
 //
-// "Playable" is a first cut: open rows outside the standing automated (1.x) and release (3.x+) stages,
+// "Playable" is a first cut: open rows outside the release stage (3.x+),
 // not Claude's own (auto executed), and not about setup (test profiles, zips, the pipeline, publishing).
 // Read each one before queueing it; a row that changed since it was queued is listed as stale.
 const fs = require("fs");
@@ -16,7 +16,7 @@ const crypto = require("crypto");
 const { myMods, readQueue, writeQueue, buildTasks } = require("./store.js");
 
 const FILES = ["TESTING.md", "docs/release-checklist.md", "docs/RELEASE.md"];
-const SETUP = /<env>|wow-env|\bprofile\b|snapshot|restore|\.zip\b|\bzip\b|pipeline|## Interface|CurseForge|Wago|WoWInterface|\btag\b|release-check|checklist page|screenshot|changelog|README|\bgit\b|Override/i;
+const SETUP = /<env>|wow-env|profile (clean|upgrade|disable|only|zip)|snapshot|\.zip\b|pipeline\.js|CurseForge|Wago|WoWInterface|release-check|\bthe gate\b/i;
 
 const sig = (text) => crypto.createHash("sha1").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 8);
 
@@ -34,7 +34,7 @@ function rows(file) {
   }
   return out;
 }
-const playable = (r) => !r.ticked && !/^(1|[3-9])\./.test(r.id) && !/auto executed/.test(r.text) && !SETUP.test(r.text);
+const playable = (r) => !r.ticked && !/^[3-9]\./.test(r.id) && !/auto executed/.test(r.text) && !SETUP.test(r.text);
 
 function rowFor(addon, step) {
   const mod = myMods().find((m) => m.addon === addon);
