@@ -15,7 +15,7 @@ fs.mkdirSync(addonDir, { recursive: true });
 fs.mkdirSync(svDir, { recursive: true });
 // a fake ~/code: two addon repos (one with a coloured title), a _skipped one, and a folder that isn't a repo
 const code = path.join(tmp, "code");
-for (const [repo, addon, title] of [["RepoA", "AddonA", "Addon A"], ["RepoZ", "AddonZ", "|cff00ff00Zed|r"], ["_old", "Old", "Old"], ["loose", "Loose", "Loose"]]) {
+for (const [repo, addon, title] of [["RepoA", "AddonA", "Addon A"], ["RepoZ", "AddonZ", "|cff00ff00Zed|r (for mages)"], ["_old", "Old", "Old"], ["loose", "Loose", "Loose"]]) {
   fs.mkdirSync(path.join(code, repo, addon), { recursive: true });
   if (repo !== "loose") fs.mkdirSync(path.join(code, repo, ".git"));
   fs.writeFileSync(path.join(code, repo, addon, addon + ".toc"), `## Interface: 11509\n## Title: ${title}\n`);
@@ -37,7 +37,7 @@ test("queue add writes Tasks.lua the addon can load", () => {
   assert.strictEqual(g.lua(`local t = NS.Tasks(); return #t .. " " .. t[1].text .. " " .. t[2].proof.sv .. " " .. tostring(t[2].needs.wild)`),
     '2 Mail a "stack" || anywhere AddonADB true');
   // every mod in ~/code reaches the priority list, with or without tests
-  g.lua(`ModTodoDB.prio = { order = {} }`);
+  g.lua(`ModTodoDB.prio = { order = {} }; wow.iface = 11509`) // the fake TOCs are Classic Era;
   assert.strictEqual(g.lua(`local t = {} for _, a in ipairs(NS.PrioAddons()) do t[#t+1] = a .. "=" .. NS.ModTitle(a) end return table.concat(t, ",")`),
     "AddonA=Addon A,AddonZ=Zed");
   assert.match(run("queue.js", "list"), /2 tasks/);

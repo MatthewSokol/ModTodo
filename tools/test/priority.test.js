@@ -49,3 +49,13 @@ test("asked once a day, not before noon", () => {
   assert.strictEqual(g.lua(`return tostring(NS.PriorityShown())`), "true", "the tick asks");
   assert.strictEqual(g.lua(`return tostring(NS.PrioDue())`), "false", "once today");
 });
+
+test("only this client's mods are listed, and their tasks too", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, mods = {
+    { addon = "Both", title = "Both", iface = { 16001, 11509 } }, { addon = "Fv", title = "Forever", iface = { 16002 } },
+    { addon = "Cl", title = "Classic", iface = { 11508 } }, { addon = "Old", title = "No interface" } },
+    tasks = { { id = "Cl/1", addon = "Cl", step = "1", rev = "r", added = 1, text = "c" } } }` });
+  assert.strictEqual(g.lua(`return table.concat(NS.PrioAddons(), ",")`), "Both,Fv,Old");
+  g.lua(`wow.iface = 11509`);
+  assert.strictEqual(g.lua(`return table.concat(NS.PrioAddons(), ",")`), "Both,Cl,Old");
+});

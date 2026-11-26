@@ -47,6 +47,14 @@ end
 -- order; mods you haven't ordered yet go last, by name.
 local titles = {}
 function ns.ModTitle(addon) return titles[addon] or addon end
+
+-- A TOC's interface numbers fit this client when one shares its major.minor (16001 ~ 16002, 11509 ~ 11508).
+function ns.ForThisClient(iface)
+    if type(iface) ~= "table" or #iface == 0 then return true end
+    local mine = math.floor((select(4, GetBuildInfo()) or 0) / 100)
+    for _, n in ipairs(iface) do if math.floor(n / 100) == mine then return true end end
+    return false
+end
 function ns.OpenCount(addon)
     local n = 0
     for _, task in ipairs(ns.Tasks()) do
@@ -59,7 +67,10 @@ function ns.PrioAddons()
     for i, a in ipairs(Prio().order) do pos[a] = pos[a] or i end
     local list = {}
     for _, m in ipairs((ModTodoTasks and ModTodoTasks.mods) or {}) do
-        if m.addon and not open[m.addon] then open[m.addon] = true; titles[m.addon] = m.title; list[#list + 1] = m.addon end
+        if m.addon and not open[m.addon] then
+            open[m.addon] = true -- a mod for another client (its TOC's interfaces) is left out
+            if ns.ForThisClient(m.iface) then titles[m.addon] = m.title; list[#list + 1] = m.addon end
+        end
     end
     for _, task in ipairs(ns.Tasks()) do
         local a = task.addon
