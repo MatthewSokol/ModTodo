@@ -27,6 +27,8 @@ const SEEN = path.join(DATA, "harvested.json");
 
 // An answer -> what to do on the checklist row. Bad time needs nothing.
 function writeBack(r) {
+  // Passed, but: the row passed; the note is about something nearby, a new problem of its own
+  if (r.answer === "but") return r.journalFailed ? "add problem" : r.proven === false ? "check journal" : "tick + note";
   if (r.answer === "passed" || r.expected || (r.answer === "did" && r.proven)) return "tick";
   if (r.answer === "failed" || (r.answer === "did" && r.journalFailed)) return "add problem";
   if (r.answer === "wrong") return "fix needs";
@@ -82,7 +84,7 @@ if (flag("json")) {
   for (const [addon, rs] of Object.entries(byAddon)) {
     console.log(addon);
     for (const r of rs) {
-      const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer;
+      const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer === "but" ? "passed, but" : r.answer;
       console.log(`  ${String(r.step).padEnd(10)} ${(tag + (r.auto ? " auto" : "")).padEnd(22)} ${when(r.t)}  ${where(r.ctx)}` +
         (r.secs !== undefined ? `  ${r.secs}s` : "") + (r.note ? `\n             note: ${r.note}` : ""));
     }
@@ -92,7 +94,7 @@ if (flag("json")) {
     for (const [w, r] of todo) {
       const row = rowFor(addon, r.step);
       console.log(`    ${w.padEnd(12)} ${String(r.step).padEnd(10)} ${row ? row.text : "(not on the checklist)"}` +
-        (w === "add problem" && r.note ? `\n                 problem: ${r.note}` : ""));
+        ((w === "add problem" || w === "tick + note") && r.note ? `\n                 ${w === "tick + note" ? "but" : "problem"}: ${r.note}` : ""));
     }
   }
   if (!results.length) console.log("No new answers" + (opt("addon") ? ` for ${opt("addon")}` : "") + ".");
@@ -112,8 +114,8 @@ let marked = 0;
 for (const r of results) {
   const t = q.tasks.find((x) => x.id === r.id && x.rev === r.rev);
   if (!t || t.status !== "open") continue;
-  const done = r.answer === "passed" || (r.answer === "did" && r.proven) || r.expected;
-  const failed = (r.answer === "failed" && !r.expected) || (r.answer === "did" && r.journalFailed);
+  const done = r.answer === "passed" || (r.answer === "but" && r.proven !== false && !r.journalFailed) || (r.answer === "did" && r.proven) || r.expected;
+  const failed = (r.answer === "failed" && !r.expected) || ((r.answer === "did" || r.answer === "but") && r.journalFailed);
   if (done || failed) { t.status = done ? "done" : "failed"; t.answeredAt = r.t; marked++; }
 }
 if (marked && !opt("sv")) { writeQueue(q); buildTasks(() => {}); }

@@ -34,3 +34,14 @@ test("the X counts what's left as Bad time; combat hides, quiet brings it back",
     return r[#r].id .. " " .. r[#r].answer .. " " .. tostring(NS.popup)`);
   assert.strictEqual(out, "A/2 bad nil");
 });
+
+test("Passed, but: the step passes, and the note about what else misbehaved is required", () => {
+  const g = popped();
+  assert.strictEqual(g.lua(`return row(1).buttons.but:GetText() .. "|" .. row(2).buttons.but:GetText()`), "Passed, but...|Did it, but...");
+  g.lua(`row(1).buttons.but:Click(); row(1).edit:GetScript("OnEnterPressed")(row(1).edit)`); // empty: ignored
+  assert.strictEqual(g.lua(`return tostring(NS.popup.answers["A/1"])`), "nil");
+  g.lua(`row(1).edit:SetText("the tooltip flickered"); row(1).edit:GetScript("OnEnterPressed")(row(1).edit)`);
+  const out = g.lua(`local r = ModTodoDB.results[#ModTodoDB.results]
+    return table.concat({ r.answer, r.note, tostring(NS.State(NS.popup.tasks[1]).status), row(1).done:GetText() }, ",")`);
+  assert.strictEqual(out, "but,the tooltip flickered,done,|cff55ff55Passed|r|cffffcc00, but|r");
+});

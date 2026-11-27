@@ -9,7 +9,7 @@ local SNOOZE_BAD = 3 * 3600 -- "Bad time" hides a task this long
 local MAX_BATCH = 5
 local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes back if it's this recent
 
-ns.ANSWERS = { did = "Did it", passed = "Passed", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
+ns.ANSWERS = { did = "Did it", passed = "Passed", but = "Passed, but", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
 
 function ns.Tasks() return (ModTodoTasks and ModTodoTasks.tasks) or {} end
 
@@ -200,7 +200,8 @@ function ns.FindProof(task)
     end
 end
 
--- answer: did, passed, failed, wrong or bad. "Did it" (tasks with a proof) and "Passed" (tasks without)
+-- answer: did, passed, but, failed, wrong or bad. "but" is a pass with a note about something nearby that
+-- misbehaved: the step itself counts as passed (or, for a task with a proof, as "Did it"). "Did it" (tasks with a proof) and "Passed" (tasks without)
 -- never both apply to one task.
 function ns.Answer(task, answer, note)
     local s = ns.State(task)
@@ -213,6 +214,12 @@ function ns.Answer(task, answer, note)
         Record(task, "did", note, { proven = proven, journalFailed = (e and not proven) or nil })
     elseif answer == "passed" then
         s.status = "done"; Record(task, "passed", note)
+    elseif answer == "but" then
+        local e = task.proof and ns.FindProof(task)
+        local proven -- nil without a proof; true or false with one
+        if task.proof then proven = (e and e.ok ~= false) and true or false end
+        s.status = (not task.proof or proven) and "done" or (e and "failed" or "claimed")
+        Record(task, "but", note, { proven = proven, journalFailed = (task.proof and e and not proven) or nil })
     elseif answer == "failed" then
         -- a test whose point is clicking Failed (with a note) passes when you do just that
         local expected = task.expect == "failed" and note ~= nil and note ~= ""

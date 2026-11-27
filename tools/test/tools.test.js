@@ -115,6 +115,7 @@ test("harvest lists what to write back to each checklist row", () => {
     { ["id"] = "AddonA/2.2.3", ["addon"] = "AddonA", ["step"] = "2.2.3", ["rev"] = "x", ["answer"] = "failed", ["note"] = "sold my hearthstone", ["t"] = 1764001100, ["ctx"] = {} },
     { ["id"] = "AddonA/9.9", ["addon"] = "AddonA", ["step"] = "9.9", ["rev"] = "x", ["answer"] = "wrong", ["t"] = 1764001200, ["ctx"] = {} },
     { ["id"] = "AddonA/2.2.2", ["addon"] = "AddonA", ["step"] = "2.2.2", ["rev"] = "x", ["answer"] = "bad", ["t"] = 1764001300, ["ctx"] = {} },
+    { ["id"] = "AddonA/2.2.1", ["addon"] = "AddonA", ["step"] = "2.2.1", ["rev"] = "x", ["answer"] = "but", ["note"] = "bag icon lagged", ["t"] = 1764001400, ["ctx"] = {} },
   } }`);
   const out = run("harvest.js", "--addon", "AddonA");
   assert.match(out, /Write back to the checklist:/);
@@ -122,4 +123,6 @@ test("harvest lists what to write back to each checklist row", () => {
   assert.match(out, /add problem\s+2\.2\.3\s+Sell junk at a vendor\n\s+problem: sold my hearthstone/);
   assert.match(out, /fix needs\s+9\.9\s+\(not on the checklist\)/);
   assert.doesNotMatch(out.split("Write back")[1], /2\.2\.2/, "Bad time needs nothing");
+  assert.match(out, /2\.2\.1\s+passed, but/);
+  assert.match(out, /tick \+ note\s+2\.2\.1\s+.*\n\s+but: bag icon lagged/);
 });

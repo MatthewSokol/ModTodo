@@ -10,7 +10,7 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 
 - Never pop up in combat, within 20 s of combat, while dead, on a taxi, in a cutscene or mid-cast. Typing in chat is not activity (the chat box is still open while a slash command runs). Hide on combat start.
 - Never ask the user to `/reload` for new tasks: `Tasks.lua` is picked up at the next natural login or reload. Tasks that need a reload (`needs.reload`) are offered only while resting.
-- The panel never takes keyboard focus unless the user clicks Failed or Wrong scenario to write a note.
+- The panel never takes keyboard focus unless the user clicks Passed but, Failed or Wrong scenario to write a note.
 
 ## Data flow
 
@@ -32,5 +32,5 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 - `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
 - `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
 - The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.
-- After the user plays: `node ~/code/ModTodo/tools/harvest.js --addon <Folder>`. Its "Write back to the checklist" list says what to do to each row, in that mod's own session (each mod's checklist is written only by its session): tick, add problem (Failed, with the note), fix needs (Wrong scenario: fix the needs and `add` it again), check journal. Then `checklists.js sync`.
+- After the user plays: `node ~/code/ModTodo/tools/harvest.js --addon <Folder>`. Its "Write back to the checklist" list says what to do to each row, in that mod's own session (each mod's checklist is written only by its session): tick, tick + note (Passed, but: tick the row, and the note is a new problem of its own), add problem (Failed, with the note), fix needs (Wrong scenario: fix the needs and `add` it again), check journal. Then `checklists.js sync`.
 - While the user plays: `node ~/code/ModTodo/tools/chatlog.js --wait --addon <Folder>` as a background task exits on the next `[MTD]` answer line from the chat log, so a Failed can be worked on before logout. It reads only `[MTD]` lines, never other chat.

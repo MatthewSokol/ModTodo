@@ -1,9 +1,9 @@
--- The popup: a small panel at the right edge with one row per test and the five answers.
--- It never takes keyboard focus unless you click Failed or Wrong scenario to write a note, hides in combat,
+-- The popup: a small panel at the right edge with one row per test and its answers.
+-- It never takes keyboard focus unless you click Passed but, Failed or Wrong scenario to write a note, hides in combat,
 -- and fades out on its own if you leave it alone.
 local _, ns = ...
 
-local W, PAD, BTN_H = 360, 12, 20
+local W, PAD, BTN_H = 424, 12, 20
 local panel, title
 local rows = {}
 local lastTouch, hiddenByCombat = 0, false
@@ -11,13 +11,15 @@ local lastTouch, hiddenByCombat = 0, false
 local BUTTONS = {
     { key = "did", label = "Did it", w = 62, tip = "You did it. Mod Todo watches the addon's test journal to confirm it worked." },
     { key = "passed", label = "Passed", w = 62, tip = "You did it, and it worked as described." },
+    { key = "but", label = "Passed, but...", w = 90, note = "What else went wrong?",
+        tip = "The test itself passed, but something around it misbehaved. Write what (Enter saves, Esc cancels)." },
     { key = "failed", label = "Failed", w = 58, note = "What went wrong?", tip = "It didn't work. Write what happened (Enter saves, Esc cancels)." },
     { key = "wrong", label = "Wrong scenario", w = 108, note = "What's wrong about the timing? (optional)", optional = true,
         tip = "This test doesn't fit who you're playing or where you are. Mod Todo saves what it saw, so the task's tags get fixed, and won't offer it here again." },
     { key = "bad", label = "Bad time", w = 66, tip = "Not now. Hides this test for a few hours." },
 }
 local DONE_TEXT = {
-    did = "|cff55ff55Did it|r", passed = "|cff55ff55Passed|r", failed = "|cffff5555Failed|r",
+    did = "|cff55ff55Did it|r", passed = "|cff55ff55Passed|r", but = "|cff55ff55Passed|r|cffffcc00, but|r", failed = "|cffff5555Failed|r",
     wrong = "|cffffcc00Wrong scenario|r", bad = "|cffaaaaaaBad time|r", auto = "|cff55ff55Confirmed by its journal|r",
 }
 
@@ -168,6 +170,7 @@ function Layout()
             r.needs:SetText((needs ~= "" and ("needs " .. needs) or "any time") .. (auto and "  -  confirms itself" or ""))
             r.needs:Show()
             h = h + 2 + 12 + 6
+            r.buttons.but:SetText(auto and "Did it, but..." or "Passed, but...")
             for key, b in pairs(r.buttons) do
                 b:SetShown(not ((key == "did" and not auto) or (key == "passed" and auto)))
                 b:ClearAllPoints()

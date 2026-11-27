@@ -4,6 +4,9 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 
 ## [Unreleased]
 
+### Added
+- **Passed, but...:** a sixth answer for a test that passed while something around it misbehaved, with a note (Did it, but... on tasks that confirm themselves). The panel is a little wider to fit it, and `harvest.js` lists it as tick + note.
+
 ### Changed
 - **Your mod order counts all the way down:** the top three mods' tests get a stronger lift, every other mod you ordered a small one (so a vendor offers your #5's vendor tests before your #12's), and an Urgent mod now beats even your top mod's test for the window you opened.
 

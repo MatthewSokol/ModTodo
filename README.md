@@ -8,9 +8,10 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 
 - **Tasks come from your addon checklists.** Each addon's dev session queues its next-release test rows with `tools/queue.js`, tagged with the situation they need: a class, a mailbox, the AH, a city, a raid. `tools/build-tasks.js` writes them into `ModTodo/Tasks.lua`. The game only reads that file at login or `/reload`, so new tasks arrive whenever you next do one of those anyway. Mod Todo never asks you to reload for them.
 - **It pops up rarely and politely.** When you log on to a character (not on `/reload`), it offers one or two quick tests once you have settled in. After that, about once an hour, it offers a few more for your downtime. It waits until you've been out of combat for a while. It never pops up while you're dead, on a flight, in a cutscene, or casting or channeling. Typing in chat doesn't count: the panel never takes your keyboard focus. Fishing without a lure is the exception: that counts as downtime, so a single quick test may pop up. With a lure on the pole, it waits. Opening a mailbox, the AH, a vendor, the bank or a trainer, or entering a zone a task needs, offers the tasks that fit right away. Tasks that need a `/reload` only appear while you're resting in a city or inn.
-- **Five answers per task:**
+- **Six answers per task:**
   - **Did it:** for tasks the addon can confirm itself. Mod Todo watches the other addon's test journal and closes the task when it proves the step.
   - **Passed:** for tasks only your eyes can confirm. A task shows either Did it or Passed, never both.
+  - **Passed, but...:** the test passed, but something around it misbehaved. Write what in the note. (Did it, but... on a task that confirms itself.)
   - **Failed:** always available, with a note.
   - **Wrong scenario:** Mod Todo got the situation wrong. It saves what it saw, so the task's tags get fixed.
   - **Bad time:** hides the task for a few hours.
