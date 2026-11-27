@@ -4,6 +4,7 @@
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
 //        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--expect failed]
+//   node tools/queue.js add ... --text "Set X, then reload whenever" --check "After a reload, X is still set" //        [--after reload|login|other] [--check-need ...]   two parts: done now, checked after the next reload or login
 //   node tools/queue.js list [--addon VendorFlip] [--all]
 //   node tools/queue.js remove --addon VendorFlip --step 2.2.3      (also: done, reopen)
 //   node tools/queue.js needs                                       (what --need accepts)
@@ -17,7 +18,7 @@ const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./s
 const { sig, rowFor } = require("./checklists.js");
 
 function parse(argv) {
-  const o = { _: [], need: [] };
+  const o = { _: [], need: [], "check-need": [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) { o._.push(a); continue; }
@@ -25,7 +26,7 @@ function parse(argv) {
     if (k === "all" || k === "no-sync" || k === "quick") { o[k] = true; continue; }
     const v = argv[++i];
     if (v === undefined) fail(`--${k} needs a value`);
-    if (k === "need") o.need.push(v); else o[k] = v;
+    if (k === "need" || k === "check-need") o[k].push(v); else o[k] = v;
   }
   return o;
 }
@@ -74,6 +75,13 @@ if (cmd === "add") {
   if (o.expect && o.expect !== "failed") fail("--expect takes only: failed");
   if (o.expect) t.expect = o.expect; else delete t.expect;
   if (o.build) t.build = o.build;
+  // two parts: do it now (--text), check it after the next /reload or a fresh login (--check)
+  if (o.after && !o.check) fail("--after goes with --check");
+  if (o.after && !["reload", "login", "other"].includes(o.after)) fail("--after takes reload, login or other (a different character)");
+  if (o.check) {
+    t.check = o.check; t.after = o.after || "reload"; t.checkNeeds = parseNeeds(o["check-need"]);
+    if (t.needs.reload) fail("a two-part task needs no --need reload: its check waits for your next reload by itself");
+  } else { delete t.check; delete t.after; delete t.checkNeeds; }
   // the checklist row it came from, so checklists.js can tell when the row changes, is ticked or goes away
   const row = rowFor(t.addon, t.step);
   if (row) t.row = sig(row.text); else delete t.row;

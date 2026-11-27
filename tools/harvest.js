@@ -84,7 +84,7 @@ if (flag("json")) {
   for (const [addon, rs] of Object.entries(byAddon)) {
     console.log(addon);
     for (const r of rs) {
-      const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer === "but" ? "passed, but" : r.answer;
+      const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer === "but" ? "passed, but" : r.answer === "started" ? "part 1 done" : r.answer;
       console.log(`  ${String(r.step).padEnd(10)} ${(tag + (r.auto ? " auto" : "")).padEnd(22)} ${when(r.t)}  ${where(r.ctx)}` +
         (r.secs !== undefined ? `  ${r.secs}s` : "") + (r.note ? `\n             note: ${r.note}` : ""));
     }

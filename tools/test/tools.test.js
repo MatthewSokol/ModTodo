@@ -126,3 +126,11 @@ test("harvest lists what to write back to each checklist row", () => {
   assert.match(out, /2\.2\.1\s+passed, but/);
   assert.match(out, /tick \+ note\s+2\.2\.1\s+.*\n\s+but: bag icon lagged/);
 });
+
+test("queue add --check makes a two-part task, and refuses a reload need with it", () => {
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.1", "--text", "Set it", "--check", "Still set", "--after", "other", "--check-need", "frame=mail");
+  const lua = fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8");
+  assert.match(lua, /check = "Still set", after = "other", checkNeeds = \{ frame = "mail" \}/);
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.2", "--text", "x", "--check", "y", "--need", "reload"));
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.3", "--text", "x", "--after", "login"));
+});

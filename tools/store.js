@@ -23,7 +23,8 @@ function writeQueue(q) {
 }
 
 // A task's revision: changes when what it asks changes, so the game treats it as a new task.
-const revOf = (t) => crypto.createHash("sha1").update(JSON.stringify([t.text, t.needs, t.proof])).digest("hex").slice(0, 8);
+const revOf = (t) => crypto.createHash("sha1").update(JSON.stringify(t.check ? [t.text, t.needs, t.proof, t.check, t.after, t.checkNeeds]
+  : [t.text, t.needs, t.proof])).digest("hex").slice(0, 8);
 
 // WoW client folders that have ModTodo installed.
 function wowRoots() {
@@ -52,7 +53,7 @@ function luaValue(v) {
   }
   return luaStr(v);
 }
-const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick", "expect"];
+const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick", "expect", "check", "after", "checkNeeds"];
 
 // The user's own addons: every git repo directly under ~/code (or MODTODO_CODE) with an addon folder
 // whose TOC matches it (Repo/Addon/Addon.toc). Folders starting with _ or . are skipped. The priority
