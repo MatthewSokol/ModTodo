@@ -77,8 +77,14 @@ ns.On("ADDON_LOADED", function(_, name)
     db.results = db.results or {} -- one entry per answer, read by tools/harvest.js
     db.learn = db.learn or {}     -- learned batch size per kind of place
     db.schema = 1
+    -- every load of the UI (a login or a /reload) and every fresh login, for two-part tasks
+    db.sessions = (db.sessions or 0) + 1; ns.session = db.sessions
+    ns.login = db.logins or 0
     ns.loaded = true
     for _, fn in ipairs(ns.onLoaded or {}) do fn() end
+end)
+ns.On("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
+    if isInitialLogin and ModTodoDB then ModTodoDB.logins = (ModTodoDB.logins or 0) + 1; ns.login = ModTodoDB.logins end
 end)
 function ns.WhenLoaded(fn)
     ns.onLoaded = ns.onLoaded or {}

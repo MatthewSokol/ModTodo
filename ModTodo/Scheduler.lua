@@ -77,6 +77,11 @@ function ns.Tick()
         ns.restorePending = nil
         if ns.RestorePopup() then return end
     end
+    -- P0: checks whose doing was done before this reload or login come first, once things settle.
+    if ns.checkAt and GetTime() >= ns.checkAt then
+        ns.checkAt = nil
+        if ns.Pop("check", function(task) return ns.Part(task) == "b" end, { max = 5, noLearn = true }) then return end
+    end
     -- Logging on to a character: one or two quick tests once things settle, then the hourly rhythm.
     if ns.loginAt and GetTime() >= ns.loginAt then
         local tooLate = GetTime() - ns.loginAt > LOGIN_WINDOW
@@ -106,7 +111,7 @@ table.insert(ns.onFrameOpened, function(kind)
         ns.PruneFrames()
         if ns.popup or not ns.openFrames[kind] or not ns.CanInterrupt() then return end
         ns.Pop(kind, function(task)
-            local f = task.needs and task.needs.frame
+            local f = ns.TaskNeeds(task).frame
             return f ~= nil and tostring(f):lower():find(kind, 1, true) ~= nil and FreshSituational(task)
         end)
     end)
@@ -122,6 +127,7 @@ end)
 -- A real login (not a /reload) queues the login popup for when things settle.
 ns.On("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
     if isInitialLogin and ns.Opt("loginTests") then ns.loginAt = GetTime() + LOGIN_SETTLE end
+    ns.checkAt = GetTime() + LOGIN_SETTLE -- any login or /reload: part-2 checks that are now due
 end)
 
 -- ---- commands ----
@@ -141,7 +147,7 @@ ns.commands.list = { help = "open tests and whether each fits now", fn = functio
         if offer or why == "snoozed" or why == "wrong scenario here" then
             n = n + 1
             local mark = (offer and fits) and "|cff55ff55fits|r" or ("|cffaaaaaa" .. (offer and ("needs " .. need) or why) .. "|r")
-            DEFAULT_CHAT_FRAME:AddMessage(string.format("  %s %s - %s [%s]", task.addon or "?", task.step or task.id, task.text or "", mark))
+            DEFAULT_CHAT_FRAME:AddMessage(string.format("  %s %s - %s [%s]", task.addon or "?", task.step or task.id, ns.TaskText(task) or "", mark))
         end
     end
     ns.Print(n == 0 and "no open tests. Tasks.lua is read at login and /reload." or (n .. " open tests."))

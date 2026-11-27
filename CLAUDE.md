@@ -9,7 +9,7 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 ## Non-intrusive by design (keep it that way)
 
 - Never pop up in combat, within 20 s of combat, while dead, on a taxi, in a cutscene or mid-cast. Typing in chat is not activity (the chat box is still open while a slash command runs). Hide on combat start.
-- Never ask the user to `/reload` for new tasks: `Tasks.lua` is picked up at the next natural login or reload. Tasks that need a reload (`needs.reload`) are offered only while resting.
+- Never ask the user to `/reload` for new tasks: `Tasks.lua` is picked up at the next natural login or reload. Tasks that need a reload (`needs.reload`) are offered only while resting; prefer a two-part task (`--check`), which never asks for one.
 - The panel never takes keyboard focus unless the user clicks Passed but, Failed or Wrong scenario to write a note.
 
 ## Data flow
@@ -29,6 +29,7 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 ```
 
 - `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
+- **A row that needs a reload, relog or another character to check:** split it with `--check "<what to check>" [--after reload|login|other]` (`other` = a different character; `--check-need` for the check's own needs). Part 1 is offered as usual with **Done**; part 2 comes first (P0) at the next reload or login that fits, so the user never has to reload on purpose.
 - `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
 - `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
 - The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.

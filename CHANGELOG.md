@@ -5,6 +5,7 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 ## [Unreleased]
 
 ### Added
+- **Two-part tests:** a test that needs a reload, a relog or a different character is split into doing it (**Done**) and checking it, which comes first (P0) at your next `/reload` or login that fits. Each part-1 row says what the check waits for. `queue.js add --check "..." [--after reload|login|other]`.
 - **Passed, but...:** a sixth answer for a test that passed while something around it misbehaved, with a note (Did it, but... on tasks that confirm themselves). The panel is a little wider to fit it, and `harvest.js` lists it as tick + note.
 
 ### Changed

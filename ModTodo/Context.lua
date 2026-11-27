@@ -165,7 +165,7 @@ ns.NEEDS = NEEDS
 function ns.Fits(task, ctx)
     if task.addon and task.addon ~= "" and not IsLoaded(task.addon) then return false, 0, "addon not loaded" end
     local rank = tonumber(task.priority) or 0
-    for key, v in pairs(task.needs or {}) do
+    for key, v in pairs(ns.TaskNeeds(task)) do
         local need = NEEDS[key]
         if not need then return false, 0, "unknown need " .. key end
         local ok, fits = pcall(need[2], v, ctx)
@@ -177,14 +177,14 @@ end
 
 -- Situational tasks wait for a place or window; the scheduler offers them as soon as they fit.
 function ns.IsSituational(task)
-    local n = task.needs or {}
+    local n = ns.TaskNeeds(task)
     return n.frame ~= nil or n.zone ~= nil or n.subzone ~= nil or n.instance ~= nil or n.fishing ~= nil
 end
 
 -- A short, readable summary of a task's needs, for the panel and /mtd list.
 function ns.DescribeNeeds(task)
     local parts = {}
-    for k, v in pairs(task.needs or {}) do
+    for k, v in pairs(ns.TaskNeeds(task)) do
         parts[#parts + 1] = (v == true) and k or (k .. " " .. tostring(v))
     end
     table.sort(parts)

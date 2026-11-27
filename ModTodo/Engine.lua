@@ -9,7 +9,7 @@ local SNOOZE_BAD = 3 * 3600 -- "Bad time" hides a task this long
 local MAX_BATCH = 5
 local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes back if it's this recent
 
-ns.ANSWERS = { did = "Did it", passed = "Passed", but = "Passed, but", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
+ns.ANSWERS = { started = "Done (part 1)", did = "Did it", passed = "Passed", but = "Passed, but", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
 
 function ns.Tasks() return (ModTodoTasks and ModTodoTasks.tasks) or {} end
 
@@ -24,11 +24,43 @@ function ns.State(task)
     return s
 end
 
+-- Two-part tasks (task.check): part 1 is doing it ("Done"), part 2 checking it once you have reloaded
+-- (after = "reload") or logged in afresh, say on another character (after = "login"). You never have to
+-- reload for it: part 2 just waits for the next time you do. after = "other": a fresh login on a different
+-- character (told apart by a hash of the character, kept only in the task state, never in results).
+-- When part 2 is ready it is P0: it comes first at the next reload or login.
+local P0_WEIGHT = 20
+function ns.CharKey()
+    local g, h = (UnitGUID and UnitGUID("player")) or "", 5381
+    for i = 1, #g do h = (h * 33 + g:byte(i)) % 4294967296 end
+    return h
+end
+function ns.Part(task)
+    if not task.check then return nil end
+    local s = ns.State(task)
+    if not s.started then return "a" end
+    local fresh = (ns.login or 0) > (s.startLogin or 0)
+    if task.after == "other" then return (fresh and ns.CharKey() ~= s.startChar) and "b" or "wait" end
+    if task.after == "login" then return fresh and "b" or "wait" end
+    return (ns.session or 0) > (s.startSession or 0) and "b" or "wait"
+end
+-- What part 2 waits for, in words.
+function ns.WaitText(task)
+    if task.after == "other" then return "log into a different character" end
+    return "after your next " .. (task.after == "login" and "login" or "/reload")
+end
+function ns.TaskText(task) return ns.Part(task) == "b" and task.check or task.text end
+function ns.TaskNeeds(task)
+    if ns.Part(task) == "b" then return task.checkNeeds or {} end
+    return task.needs or {}
+end
+
 -- Can this task be offered now? Answered tasks are done for this revision; snoozed and "wrong scenario"
 -- tasks wait. Returns offerable, and why not.
 function ns.Offerable(task, ctx)
     local s = ns.State(task)
     if s.status then return false, s.status end
+    if ns.Part(task) == "wait" then return false, "check: " .. ns.WaitText(task) end
     if (s.snoozeUntil or 0) > time() then return false, "snoozed" end
     if s.wrongSig and s.wrongSig == ns.Signature(ctx) then return false, "wrong scenario here" end
     return true
@@ -137,7 +169,10 @@ function ns.Candidates(ctx, filter)
             local fits, rank = ns.Fits(task, ctx)
             local a = task.addon or "?"
             if weight[a] == nil then weight[a] = ns.AddonWeight(task.addon) end
-            if fits then list[#list + 1] = { task = task, rank = rank + weight[a], shown = ns.State(task).shown } end
+            if fits then
+                local p0 = ns.Part(task) == "b" and P0_WEIGHT or 0 -- a check whose doing is done comes first
+                list[#list + 1] = { task = task, rank = rank + weight[a] + p0, shown = ns.State(task).shown }
+            end
         end
     end
     table.sort(list, function(a, b)
@@ -206,7 +241,10 @@ end
 function ns.Answer(task, answer, note)
     local s = ns.State(task)
     local ctx = ns.Snapshot()
-    if answer == "did" then
+    if answer == "started" then -- part 1 of a two-part task
+        s.started, s.startSession, s.startLogin, s.startChar, s.wrongSig, s.snoozeUntil = time(), ns.session, ns.login, ns.CharKey(), nil, nil
+        Record(task, "started", note)
+    elseif answer == "did" then
         -- proven now, or claimed until the journal shows it; a journal that says it failed wins
         local e = ns.FindProof(task)
         local proven = (e and e.ok ~= false) and true or false

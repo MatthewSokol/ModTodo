@@ -10,6 +10,7 @@ local lastTouch, hiddenByCombat = 0, false
 
 local BUTTONS = {
     { key = "did", label = "Did it", w = 62, tip = "You did it. Mod Todo watches the addon's test journal to confirm it worked." },
+    { key = "started", label = "Done", w = 62, tip = "You did part 1. Part 2, checking it, comes first after your next /reload or login (the line above says which). No need to reload for it now." },
     { key = "passed", label = "Passed", w = 62, tip = "You did it, and it worked as described." },
     { key = "but", label = "Passed, but...", w = 90, note = "What else went wrong?",
         tip = "The test itself passed, but something around it misbehaved. Write what (Enter saves, Esc cancels)." },
@@ -30,6 +31,7 @@ function ns.PanelTitle(trigger, n)
     local s = n == 1 and "" or "s"
     if trigger == "login" then return string.format("Welcome back: %d quick test%s", n, s) end
     if trigger == "timer" then return string.format("Some downtime? %d test%s to try", n, s) end
+    if trigger == "check" then return string.format("Ready to check: %d test%s from before", n, s) end
     if trigger == "reload" then return string.format("Picking up where you left off: %d test%s", n, s) end
     if trigger == "manual" then return string.format("%d test%s for right now", n, s) end
     return string.format("While you're here: %d test%s", n, s) -- a window or place a test waited for
@@ -118,7 +120,7 @@ local function MakeRow(i)
             end
         end)
         r.buttons[b.key] = btn
-        if b.key ~= "did" then x = x + b.w + 4 end -- "Did it" and "Passed" share a spot: a task shows one
+        if b.key ~= "did" and b.key ~= "started" then x = x + b.w + 4 end -- "Did it", "Done" and "Passed" share a spot
     end
     local e = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
     e:SetAutoFocus(false)
@@ -152,11 +154,15 @@ function Layout()
         r:SetPoint("TOPLEFT", PAD, y)
         r:Show()
         local answer = p.answers[task.id]
-        r.head:SetText((task.addon or "?") .. " " .. (task.step or task.id))
-        r.text:SetText(task.text or "")
+        local part = ns.Part(task)
+        r.head:SetText((task.addon or "?") .. " " .. (task.step or task.id) .. (part == "a" and "  (1 of 2)" or part == "b" and "  (2 of 2)" or ""))
+        r.text:SetText(ns.TaskText(task) or "")
         local h = 12 + 2 + r.text:GetStringHeight()
         if answer then
             local shown = (answer == "failed" and ns.State(task).status == "done") and "passed" or answer -- an expected Failed
+            if shown == "started" then
+                shown = "|cff55ff55Done|r|cffaaaaaa, check: " .. ns.WaitText(task) .. "|r"
+            end
             r.done:SetText(DONE_TEXT[shown] or shown)
             r.needs:Hide(); r.edit:Hide()
             for _, b in pairs(r.buttons) do b:Hide() end
@@ -166,13 +172,19 @@ function Layout()
             r.done:SetText("")
             r.text:SetAlpha(1)
             local needs = ns.DescribeNeeds(task)
-            local auto = task.proof ~= nil
-            r.needs:SetText((needs ~= "" and ("needs " .. needs) or "any time") .. (auto and "  -  confirms itself" or ""))
+            local auto = task.proof ~= nil and part ~= "a" -- the journal proves the check, part 2
+            r.needs:SetText((needs ~= "" and ("needs " .. needs) or "any time") .. (auto and "  -  confirms itself" or "")
+                .. (part == "a" and ("  -  then check: " .. ns.WaitText(task)) or ""))
             r.needs:Show()
             h = h + 2 + 12 + 6
             r.buttons.but:SetText(auto and "Did it, but..." or "Passed, but...")
             for key, b in pairs(r.buttons) do
-                b:SetShown(not ((key == "did" and not auto) or (key == "passed" and auto)))
+                local show = true
+                if key == "did" then show = auto
+                elseif key == "passed" then show = not auto and part ~= "a"
+                elseif key == "but" then show = part ~= "a"
+                elseif key == "started" then show = part == "a" end
+                b:SetShown(show)
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT", r, "TOPLEFT", b.x, -h)
             end
