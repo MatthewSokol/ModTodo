@@ -23,7 +23,7 @@ function game() {
 test("part 1 offers Done, without needing a reload, and part 2 waits for the next reload", () => {
   const g = game();
   g.lua(`fire("MAIL_SHOW"); NS.Pop("manual")`);
-  assert.strictEqual(g.lua(`return row(1).head:GetText() .. " | " .. row(1).text:GetText()`), "AddonA 1  (1 of 2) | Set it, reload whenever");
+  assert.strictEqual(g.lua(`return row(1).head:GetText() .. " | " .. row(1).text:GetText()`), "AddonA 1  |cffffcc00SETUP|r (1 of 2)  |cffaaaaaa~3 min|r | Set it, reload whenever");
   assert.strictEqual(g.lua(`return shown(1, "started") .. shown(1, "passed") .. shown(1, "but") .. shown(1, "failed") .. shown(2, "did")`), "truefalsefalsetruefalse",
     "part 1: Done and Failed, no Passed; a proof proves part 2, so no Did it yet");
   g.lua(`row(1).buttons.started:Click()`);
@@ -42,7 +42,7 @@ test("an after-login check ignores a /reload and comes after a fresh login", () 
   g.lua(`reload(true)`);
   assert.strictEqual(g.lua(`return NS.Part(task(2))`), "b");
   g.lua(`NS.popup = nil; NS.Pop("manual")`);
-  assert.strictEqual(g.lua(`return shown(1, "did") .. shown(1, "started") .. row(1).head:GetText()`), "truefalseAddonA 2  (2 of 2)");
+  assert.strictEqual(g.lua(`return shown(1, "did") .. shown(1, "started") .. row(1).head:GetText()`), "truefalseAddonA 2  |cff66ccffVALIDATION|r (2 of 2)  |cffaaaaaa~1 min|r");
   const r = g.lua(`local r = ModTodoDB.results[1] return r.answer .. " " .. r.id`);
   assert.strictEqual(r, "started A/2");
 });
@@ -55,6 +55,7 @@ test("at the next reload, ready checks pop up first (P0), and part 1 says what i
   g.lua(`reload(false); wow.now = wow.now + 31; wow.ticker.fn()`);
   assert.strictEqual(g.lua(`return NS.popup.trigger .. " " .. NS.popup.tasks[1].id .. " " .. #NS.popup.tasks`), "check A/1 1");
   assert.strictEqual(g.lua(`return NS.PanelTitle("check", 1)`), "Ready to check: 1 test from before");
+  assert.match(g.lua(`return NS.PanelTitleText()`), /from before  |cffaaaaaa~1 min/, "the title adds up the time");
 });
 
 test("a check for a different character waits through a relog on the same one", () => {

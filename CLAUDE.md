@@ -25,11 +25,12 @@ Each mod's release checklist (`TESTING.md`, `docs/release-checklist.md` or `docs
 
 ```bash
 node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "<what to try, one sentence>" \
-  [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>] [--quick]
+  [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>] [--mins N] [--quick]
 ```
 
 - `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
 - **A row that needs a reload, relog or another character to check:** split it with `--check "<what to check>" [--after reload|login|other]` (`other` = a different character; `--check-need` for the check's own needs). Part 1 is offered as usual with **Done**; part 2 comes first (P0) at the next reload or login that fits, so the user never has to reload on purpose.
+- `--mins N`: about how many minutes the test takes, shown on its row (`--check-mins` for a two-part task's check). Without it the game guesses 3, or 1 for `--quick` and checks. `queue.js time --addon <Folder> --step <id> --mins N` changes only the estimate (the task keeps its answers).
 - `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
 - `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
 - The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.

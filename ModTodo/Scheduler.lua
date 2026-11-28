@@ -82,6 +82,8 @@ function ns.Tick()
         ns.checkAt = nil
         if ns.Pop("check", function(task) return ns.Part(task) == "b" end, { max = 5, noLearn = true }) then return end
     end
+    -- You just said Bad time: nothing more pops up on its own for a little while.
+    if ns.quietUntil and GetTime() < ns.quietUntil then return end
     -- Logging on to a character: one or two quick tests once things settle, then the hourly rhythm.
     if ns.loginAt and GetTime() >= ns.loginAt then
         local tooLate = GetTime() - ns.loginAt > LOGIN_WINDOW
@@ -110,6 +112,7 @@ table.insert(ns.onFrameOpened, function(kind)
     C_Timer.After(1.5, function()
         ns.PruneFrames()
         if ns.popup or not ns.openFrames[kind] or not ns.CanInterrupt() then return end
+        if ns.quietUntil and GetTime() < ns.quietUntil then return end
         ns.Pop(kind, function(task)
             local f = ns.TaskNeeds(task).frame
             return f ~= nil and tostring(f):lower():find(kind, 1, true) ~= nil and FreshSituational(task)
@@ -147,7 +150,7 @@ ns.commands.list = { help = "open tests and whether each fits now", fn = functio
         if offer or why == "snoozed" or why == "wrong scenario here" then
             n = n + 1
             local mark = (offer and fits) and "|cff55ff55fits|r" or ("|cffaaaaaa" .. (offer and ("needs " .. need) or why) .. "|r")
-            DEFAULT_CHAT_FRAME:AddMessage(string.format("  %s %s - %s [%s]", task.addon or "?", task.step or task.id, ns.TaskText(task) or "", mark))
+            DEFAULT_CHAT_FRAME:AddMessage(string.format("  %s %s (%s) - %s [%s]", task.addon or "?", task.step or task.id, ns.MinutesText(ns.Minutes(task)), ns.TaskText(task) or "", mark))
         end
     end
     ns.Print(n == 0 and "no open tests. Tasks.lua is read at login and /reload." or (n .. " open tests."))

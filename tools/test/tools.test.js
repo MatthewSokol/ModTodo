@@ -134,3 +134,15 @@ test("queue add --check makes a two-part task, and refuses a reload need with it
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.2", "--text", "x", "--check", "y", "--need", "reload"));
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.3", "--text", "x", "--after", "login"));
 });
+
+test("queue add --mins and queue time set the estimate without making the task new", () => {
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.4.1", "--text", "Do it", "--check", "Check it", "--mins", "4", "--check-mins", "0.5");
+  const rev = () => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.4.1").rev;
+  const r1 = rev();
+  assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /mins = 4, checkMins = 0.5/);
+  run("queue.js", "time", "--addon", "AddonA", "--step", "2.4.1", "--mins", "6");
+  assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /mins = 6, checkMins = 0.5/);
+  assert.strictEqual(rev(), r1);
+  assert.throws(() => run("queue.js", "time", "--addon", "AddonA", "--step", "2.4.1", "--mins", "0"));
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.4.2", "--text", "x", "--check-mins", "1"));
+});

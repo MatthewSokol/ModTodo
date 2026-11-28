@@ -17,7 +17,7 @@ local BUTTONS = {
     { key = "failed", label = "Failed", w = 58, note = "What went wrong?", tip = "It didn't work. Write what happened (Enter saves, Esc cancels)." },
     { key = "wrong", label = "Wrong scenario", w = 108, note = "What's wrong about the timing? (optional)", optional = true,
         tip = "This test doesn't fit who you're playing or where you are. Mod Todo saves what it saw, so the task's tags get fixed, and won't offer it here again." },
-    { key = "bad", label = "Bad time", w = 66, tip = "Not now. Hides this test for a few hours." },
+    { key = "bad", label = "Bad time", w = 66, tip = "Not now. This test moves down a little and waits an hour, and nothing else pops up for 10 minutes." },
 }
 local DONE_TEXT = {
     did = "|cff55ff55Did it|r", passed = "|cff55ff55Passed|r", but = "|cff55ff55Passed|r|cffffcc00, but|r", failed = "|cffff5555Failed|r",
@@ -155,7 +155,9 @@ function Layout()
         r:Show()
         local answer = p.answers[task.id]
         local part = ns.Part(task)
-        r.head:SetText((task.addon or "?") .. " " .. (task.step or task.id) .. (part == "a" and "  (1 of 2)" or part == "b" and "  (2 of 2)" or ""))
+        r.head:SetText((task.addon or "?") .. " " .. (task.step or task.id)
+            .. (part == "a" and "  |cffffcc00SETUP|r (1 of 2)" or part == "b" and "  |cff66ccffVALIDATION|r (2 of 2)" or "")
+            .. "  |cffaaaaaa" .. ns.MinutesText(ns.Minutes(task)) .. "|r")
         r.text:SetText(ns.TaskText(task) or "")
         local h = 12 + 2 + r.text:GetStringHeight()
         if answer then
@@ -199,7 +201,9 @@ function Layout()
         y = y - h - 12
     end
     for i = #p.tasks + 1, #rows do rows[i]:Hide() end
-    title:SetText(open == 0 and "Mod Todo: all done, thanks!" or ns.PanelTitle(p.trigger, open))
+    local mins = 0
+    for _, task in ipairs(p.tasks) do if not p.answers[task.id] then mins = mins + ns.Minutes(task) end end
+    title:SetText(open == 0 and "Mod Todo: all done, thanks!" or (ns.PanelTitle(p.trigger, open) .. "  |cffaaaaaa" .. ns.MinutesText(mins) .. "|r"))
     panel:SetHeight(-y + PAD - 6)
 end
 
@@ -285,3 +289,4 @@ end
 
 function ns.PanelShown() return panel ~= nil and panel:IsShown() end
 ns.panelRows = rows -- for the tests
+function ns.PanelTitleText() return title and title:GetText() end

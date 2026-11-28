@@ -5,6 +5,7 @@
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
 //        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--expect failed]
 //   node tools/queue.js add ... --text "Set X, then reload whenever" --check "After a reload, X is still set" //        [--after reload|login|other] [--check-need ...]   two parts: done now, checked after the next reload or login
+//   node tools/queue.js time --addon VendorFlip --step 2.2.3 --mins 5 [--check-mins 1]   change only the estimate
 //   node tools/queue.js list [--addon VendorFlip] [--all]
 //   node tools/queue.js remove --addon VendorFlip --step 2.2.3      (also: done, reopen)
 //   node tools/queue.js needs                                       (what --need accepts)
@@ -13,6 +14,9 @@
 // --proof names the addon's SavedVariables table and the test-journal step id that proves the step;
 // with it the panel offers "Did it" and the journal can close the task by itself. Without it: "Passed".
 // --quick marks a test that takes under a minute: the login popup offers those first.
+// --mins N: about how many minutes the test takes (decimals fine), shown on its row; --check-mins for a
+// two-part task's check. Without them the game guesses 1 (quick, or a check) or 3. Estimates never make
+// a task new, so its answers and state stay.
 // --expect failed: the test is to click Failed (say, to try the note box); Failed with a note then counts as a pass.
 const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
 const { sig, rowFor } = require("./checklists.js");
@@ -31,6 +35,16 @@ function parse(argv) {
   return o;
 }
 function fail(msg) { console.error(msg); process.exit(2); }
+// --mins / --check-mins: a positive number of minutes. keep: leave the other one as it was.
+function setMins(t, o, keep) {
+  for (const [k, f] of [["mins", "mins"], ["check-mins", "checkMins"]]) {
+    if (o[k] === undefined) { if (!keep) delete t[f]; continue; }
+    const m = Number(o[k]);
+    if (!(m > 0) || m > 120) fail(`--${k} takes minutes, more than 0 and at most 120`);
+    t[f] = m;
+  }
+  if (o["check-mins"] !== undefined && !o.check && !keep) fail("--check-mins goes with --check");
+}
 
 function parseNeeds(list) {
   const needs = {};
@@ -72,6 +86,7 @@ if (cmd === "add") {
   } else delete t.proof;
   if (o.priority) t.priority = Number(o.priority); else delete t.priority;
   if (o.quick) t.quick = true; else delete t.quick;
+  setMins(t, o);
   if (o.expect && o.expect !== "failed") fail("--expect takes only: failed");
   if (o.expect) t.expect = o.expect; else delete t.expect;
   if (o.build) t.build = o.build;
@@ -91,6 +106,13 @@ if (cmd === "add") {
   if (!existing) q.tasks.push(t);
   changed = true;
   console.log(`${existing ? "updated" : "added"} ${t.id} (rev ${t.rev})`);
+} else if (cmd === "time") {
+  const t = find(q, o);
+  if (!t) fail(`no task ${o.addon}/${o.step}`);
+  if (o.mins === undefined && o["check-mins"] === undefined) fail("--mins or --check-mins is required");
+  setMins(t, o, true);
+  changed = true;
+  console.log(`${t.id}: ${t.mins ?? "?"} min${t.check ? `, check ${t.checkMins ?? "?"} min` : ""}`);
 } else if (cmd === "skip") {
   // a checklist row that isn't a play test (setup, a gate, a second player): checklists.js stops offering it
   if (!o.why) fail("--why is required: why this row isn't a play test");
@@ -109,7 +131,7 @@ if (cmd === "add") {
   const rows = q.tasks.filter((t) => (!o.addon || t.addon === o.addon) && (o.all || t.status === "open"));
   for (const t of rows) {
     const needs = Object.entries(t.needs || {}).map(([k, v]) => (v === true ? k : `${k}=${v}`)).join(" ");
-    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.quick ? "quick " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
+    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.mins ? `${t.mins}m ` : ""}${t.quick ? "quick " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
   }
   console.log(`${rows.length} task${rows.length === 1 ? "" : "s"}`);
 } else if (cmd === "needs") {
@@ -119,7 +141,7 @@ if (cmd === "add") {
 } else if (cmd === "sync") {
   changed = true;
 } else {
-  console.log("usage: queue.js add|list|remove|done|reopen|needs|sync (see the top of tools/queue.js)");
+  console.log("usage: queue.js add|time|list|remove|done|reopen|needs|sync (see the top of tools/queue.js)");
   process.exit(cmd ? 2 : 0);
 }
 

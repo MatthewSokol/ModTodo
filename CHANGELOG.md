@@ -5,10 +5,13 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 ## [Unreleased]
 
 ### Added
+- **Time estimates:** every test shows about how long it takes, and the popup's title adds them up. `queue.js add --mins N` (`--check-mins` for a check), `queue.js time` to change only the estimate. The login popup prefers tests of a minute or less.
+- **SETUP and VALIDATION:** a two-part test's row says which half you're on.
 - **Two-part tests:** a test that needs a reload, a relog or a different character is split into doing it (**Done**) and checking it, which comes first (P0) at your next `/reload` or login that fits. Each part-1 row says what the check waits for. `queue.js add --check "..." [--after reload|login|other]`.
 - **Passed, but...:** a sixth answer for a test that passed while something around it misbehaved, with a note (Did it, but... on tasks that confirm themselves). The panel is a little wider to fit it, and `harvest.js` lists it as tick + note.
 
 ### Changed
+- **Bad time nudges instead of hiding:** the test moves a little down the list (more each time, up to three) and waits an hour instead of three, and nothing else pops up on its own for 10 minutes.
 - **Your mod order counts all the way down:** the top three mods' tests get a stronger lift, every other mod you ordered a small one (so a vendor offers your #5's vendor tests before your #12's), and an Urgent mod now beats even your top mod's test for the window you opened.
 
 ### Added

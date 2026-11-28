@@ -5,7 +5,9 @@
 local _, ns = ...
 
 local RESULTS_MAX = 1000
-local SNOOZE_BAD = 3 * 3600 -- "Bad time" hides a task this long
+local SNOOZE_BAD = 3600      -- "Bad time" hides that test this long,
+local BAD_NUDGE, BAD_NUDGE_MAX = 1, 3 -- lowers its rank a little each time (at most this much),
+local BAD_PAUSE = 10 * 60   -- and no other test pops up on its own for this long: you're likely busy
 local MAX_BATCH = 5
 local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes back if it's this recent
 
@@ -50,6 +52,16 @@ function ns.WaitText(task)
     return "after your next " .. (task.after == "login" and "login" or "/reload")
 end
 function ns.TaskText(task) return ns.Part(task) == "b" and task.check or task.text end
+-- About how long a test takes, in minutes: the queue's estimate (--mins, --check-mins for the check),
+-- else 1 for a quick test or a check, 3 for the rest.
+function ns.Minutes(task)
+    if ns.Part(task) == "b" then return task.checkMins or 1 end
+    return task.mins or (task.quick and 1) or 3
+end
+function ns.MinutesText(m)
+    if m < 1 then return "<1 min" end
+    return "~" .. (m == math.floor(m) and string.format("%d", m) or string.format("%.1f", m)) .. " min"
+end
 function ns.TaskNeeds(task)
     if ns.Part(task) == "b" then return task.checkNeeds or {} end
     return task.needs or {}
@@ -171,7 +183,9 @@ function ns.Candidates(ctx, filter)
             if weight[a] == nil then weight[a] = ns.AddonWeight(task.addon) end
             if fits then
                 local p0 = ns.Part(task) == "b" and P0_WEIGHT or 0 -- a check whose doing is done comes first
-                list[#list + 1] = { task = task, rank = rank + weight[a] + p0, shown = ns.State(task).shown }
+                local s = ns.State(task)
+                local nudge = math.min(BAD_NUDGE_MAX, (s.bad or 0) * BAD_NUDGE) -- you said Bad time to it
+                list[#list + 1] = { task = task, rank = rank + weight[a] + p0 - nudge, shown = s.shown }
             end
         end
     end
@@ -265,7 +279,9 @@ function ns.Answer(task, answer, note)
     elseif answer == "wrong" then
         s.wrongSig = ns.Signature(ctx); Record(task, "wrong", note)
     elseif answer == "bad" then
-        s.snoozeUntil = time() + SNOOZE_BAD; Record(task, "bad", note)
+        s.snoozeUntil, s.bad = time() + SNOOZE_BAD, (s.bad or 0) + 1
+        ns.quietUntil = GetTime() + BAD_PAUSE -- the next test waits a little (popups you ask for don't)
+        Record(task, "bad", note)
     else
         return
     end
@@ -349,7 +365,7 @@ end
 
 -- ---- popups ----
 -- Offer the best-fitting batch. filter narrows the tasks (an opened mailbox offers mail tasks only).
--- opts.max caps the batch; opts.quickFirst puts tasks marked quick ahead of the rest (the login popup).
+-- opts.max caps the batch; opts.quickFirst puts tests of a minute or less ahead of the rest (the login popup).
 function ns.Pop(trigger, filter, opts)
     if ns.popup then return false end
     opts = opts or {}
@@ -359,7 +375,7 @@ function ns.Pop(trigger, filter, opts)
     if #list == 0 then return false end
     if opts.quickFirst then
         local quick, rest = {}, {}
-        for _, c in ipairs(list) do table.insert(c.task.quick and quick or rest, c) end
+        for _, c in ipairs(list) do table.insert(ns.Minutes(c.task) <= 1 and quick or rest, c) end
         for _, c in ipairs(rest) do quick[#quick + 1] = c end
         list = quick
     end

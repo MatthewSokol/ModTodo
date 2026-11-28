@@ -53,7 +53,7 @@ function luaValue(v) {
   }
   return luaStr(v);
 }
-const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick", "expect", "check", "after", "checkNeeds"];
+const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick", "expect", "check", "after", "checkNeeds", "mins", "checkMins"];
 
 // The user's own addons: every git repo directly under ~/code (or MODTODO_CODE) with an addon folder
 // whose TOC matches it (Repo/Addon/Addon.toc). Folders starting with _ or . are skipped. The priority
