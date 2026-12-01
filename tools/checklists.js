@@ -44,7 +44,8 @@ function rows(file) {
   }
   return out;
 }
-const playable = (r) => !r.ticked && !/^[3-9]\./.test(r.id) && !/auto executed/.test(r.text) && !SETUP.test(r.text);
+// A tier tag makes a row a test whatever its section number (only untagged rows in 3.x+ are left out).
+const playable = (r) => !r.ticked && (r.tier || !/^[3-9]\./.test(r.id)) &&!/auto executed/.test(r.text) && !SETUP.test(r.text);
 
 function rowFor(addon, step) {
   const mod = myMods().find((m) => m.addon === addon);

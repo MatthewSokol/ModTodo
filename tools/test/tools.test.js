@@ -164,10 +164,13 @@ test("a tier tag can sit anywhere on the row; in a tiered checklist untagged row
     "- [ ] 2.1.3 In the middle [backlog] of it", "- [ ] 2.1.4 At the end `auto validated` [beta]", "- [ ] 2.1.5 No tag: a pipeline step"].join("\n"));
   assert.deepStrictEqual(rows(file).map((r) => `${r.tier}:${r.text}`), ["beta:After the id, in backticks", "release:After the id",
     "backlog:In the middle of it", "beta:At the end `auto validated`", "undefined:No tag: a pipeline step"]);
-  fs.writeFileSync(path.join(code, "RepoZ", "TESTING.md"), ["- [ ] 2.1.1 [beta] Play this", "- [ ] 2.1.2 Pipeline step"].join("\n"));
+  fs.writeFileSync(path.join(code, "RepoZ", "TESTING.md"), ["- [ ] 2.1.1 [beta] Play this", "- [ ] 2.1.2 Pipeline step",
+    "- [ ] 5.9 [release] Late section", "- [ ] 3.6 Zip uploaded to CurseForge [backlog]"].join("\n"));
   const out = run("checklists.js", "--addon", "AddonZ");
   assert.match(out, /2\.1\.1\s+\[beta\] Play this/);
   assert.doesNotMatch(out, /Pipeline step/);
+  assert.match(out, /5\.9\s+\[release\] Late section/, "a tag counts in any section");
+  assert.doesNotMatch(out, /CurseForge/, "setup stays setup, tagged or not");
 });
 
 test("queue add --mins and queue time set the estimate without making the task new", () => {
