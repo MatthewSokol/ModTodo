@@ -10,6 +10,7 @@
 //
 // "Playable" is a first cut: open rows outside the release stage (3.x+),
 // not Claude's own (auto executed), and not about setup (test profiles, zips, the pipeline, publishing).
+// In a checklist that tags tiers ([beta], [release], [backlog] anywhere on the row), untagged rows are setup too.
 // Read each one before queueing it; a row that changed since it was queued is listed as stale.
 const fs = require("fs");
 const path = require("path");
@@ -93,7 +94,9 @@ function main() {
     if (!file) { if (!addon) console.log(`${mod.addon.padEnd(28)} no checklist file`); continue; }
     const list = rows(file);
     const queued = new Set(q.tasks.filter((t) => t.addon === mod.addon && t.status !== "removed").map((t) => t.step));
-    const play = list.filter(playable);
+    // once a checklist tags tiers, its untagged rows are setup steps (the pipeline, profiles), not tests
+    const tiered = list.some((r) => r.tier);
+    const play = list.filter((r) => playable(r) && (!tiered || r.tier));
     const todo = play.filter((r) => !queued.has(r.id));
     const st = stale(mod, list, q);
     if (!addon) {

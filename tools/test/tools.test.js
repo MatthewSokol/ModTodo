@@ -157,6 +157,19 @@ test("tiers: --tier, or the checklist row's [beta]/[release] tag, and sync keeps
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.9", "--text", "x", "--tier", "alpha"));
 });
 
+test("a tier tag can sit anywhere on the row; in a tiered checklist untagged rows are setup", () => {
+  const { rows } = require("../checklists.js");
+  const file = path.join(tmp, "tiers.md");
+  fs.writeFileSync(file, ["- [ ] 2.1.1 `[beta]` After the id, in backticks", "- [ ] 2.1.2 [release] After the id",
+    "- [ ] 2.1.3 In the middle [backlog] of it", "- [ ] 2.1.4 At the end `auto validated` [beta]", "- [ ] 2.1.5 No tag: a pipeline step"].join("\n"));
+  assert.deepStrictEqual(rows(file).map((r) => `${r.tier}:${r.text}`), ["beta:After the id, in backticks", "release:After the id",
+    "backlog:In the middle of it", "beta:At the end `auto validated`", "undefined:No tag: a pipeline step"]);
+  fs.writeFileSync(path.join(code, "RepoZ", "TESTING.md"), ["- [ ] 2.1.1 [beta] Play this", "- [ ] 2.1.2 Pipeline step"].join("\n"));
+  const out = run("checklists.js", "--addon", "AddonZ");
+  assert.match(out, /2\.1\.1\s+\[beta\] Play this/);
+  assert.doesNotMatch(out, /Pipeline step/);
+});
+
 test("queue add --mins and queue time set the estimate without making the task new", () => {
   run("queue.js", "add", "--addon", "AddonA", "--step", "2.4.1", "--text", "Do it", "--check", "Check it", "--mins", "4", "--check-mins", "0.5");
   const rev = () => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.4.1").rev;
