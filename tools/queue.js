@@ -3,7 +3,7 @@
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
-//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--expect failed]
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--tier beta|release|backlog] [--expect failed]
 //   node tools/queue.js add ... --text "Set X, then reload whenever" --check "After a reload, X is still set" //        [--after reload|login|other] [--check-need ...]   two parts: done now, checked after the next reload or login
 //   node tools/queue.js time --addon VendorFlip --step 2.2.3 --mins 5 [--check-mins 1]   change only the estimate
 //   node tools/queue.js list [--addon VendorFlip] [--all]
@@ -17,9 +17,11 @@
 // --mins N: about how many minutes the test takes (decimals fine), shown on its row; --check-mins for a
 // two-part task's check. Without them the game guesses 1 (quick, or a check) or 3. Estimates never make
 // a task new, so its answers and state stay.
+// --tier beta|release|backlog: beta tests come first, then release, then backlog (the default). Without
+// --tier the checklist row's [beta]/[release] tag decides. A tier never makes the task new.
 // --expect failed: the test is to click Failed (say, to try the note box); Failed with a note then counts as a pass.
 const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
-const { sig, rowFor } = require("./checklists.js");
+const { sig, rowFor, TIERS } = require("./checklists.js");
 
 function parse(argv) {
   const o = { _: [], need: [], "check-need": [] };
@@ -100,6 +102,9 @@ if (cmd === "add") {
   // the checklist row it came from, so checklists.js can tell when the row changes, is ticked or goes away
   const row = rowFor(t.addon, t.step);
   if (row) t.row = sig(row.text); else delete t.row;
+  if (o.tier && !TIERS.includes(o.tier)) fail("--tier takes beta, release or backlog");
+  const tier = o.tier || (row && row.tier);
+  if (tier && tier !== "backlog") t.tier = tier; else delete t.tier;
   const rev = revOf(t);
   // a changed task is a new task: fresh answers, and only journal entries from now on prove it
   if (t.rev !== rev || t.status !== "open") { t.rev = rev; t.added = now(); t.status = "open"; }
@@ -131,7 +136,7 @@ if (cmd === "add") {
   const rows = q.tasks.filter((t) => (!o.addon || t.addon === o.addon) && (o.all || t.status === "open"));
   for (const t of rows) {
     const needs = Object.entries(t.needs || {}).map(([k, v]) => (v === true ? k : `${k}=${v}`)).join(" ");
-    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.mins ? `${t.mins}m ` : ""}${t.quick ? "quick " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
+    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.tier ? `${t.tier} ` : ""}${t.mins ? `${t.mins}m ` : ""}${t.quick ? "quick " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
   }
   console.log(`${rows.length} task${rows.length === 1 ? "" : "s"}`);
 } else if (cmd === "needs") {

@@ -5,7 +5,8 @@
 //   node tools/checklists.js                  per mod: open rows, playable rows, queued, not yet queued, stale
 //   node tools/checklists.js --addon X        X's playable rows that aren't queued yet (to turn into tasks)
 //   node tools/checklists.js --addon X --all  every open row, playable or not
-//   node tools/checklists.js sync             close queued tasks whose row was ticked, retire ones whose row is gone
+//   node tools/checklists.js sync             close queued tasks whose row was ticked, retire ones whose row is gone,
+//                                             and give queued tasks their row's tier ([beta], [release], [backlog])
 //
 // "Playable" is a first cut: open rows outside the release stage (3.x+),
 // not Claude's own (auto executed), and not about setup (test profiles, zips, the pipeline, publishing).
@@ -25,12 +26,20 @@ function checklistOf(mod) {
   return null;
 }
 
-// "- [ ] 2.2.1.3 text `tags`" or "- 2.1.1 text" -> { id, text, ticked }
+// A row's tier, from a [beta], [release] or [backlog] tag anywhere in it (taken out of its text, so adding
+// one doesn't make the row look changed). No tag: backlog. beta: the bar for a Beta; release: the bar for
+// promoting one to Release; backlog: the testing backlog, which never blocks.
+const TIERS = ["beta", "release", "backlog"];
+const TIER_TAG = /\s*`?\[(beta|release|backlog)\]`?/i;
+
+// "- [ ] 2.2.1.3 text `tags`" or "- 2.1.1 text" -> { id, text, ticked, tier }
 function rows(file) {
   const out = [];
   for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*[-*]\s+(?:\[([ xX])\]\s+)?(\d+(?:\.[0-9A-Za-z]+)+)\s+(.+?)\s*$/);
-    if (m) out.push({ id: m[2], text: m[3], ticked: /x/i.test(m[1] || "") });
+    if (!m) continue;
+    const t = m[3].match(TIER_TAG);
+    out.push({ id: m[2], text: m[3].replace(TIER_TAG, "").trim(), ticked: /x/i.test(m[1] || ""), tier: t ? t[1].toLowerCase() : undefined });
   }
   return out;
 }
@@ -52,6 +61,7 @@ function stale(mod, list, q) {
     if (!r) out.push({ t, why: "gone" });
     else if (r.ticked) out.push({ t, why: "ticked" });
     else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed" });
+    else if ((r.tier || "backlog") !== (t.tier || "backlog")) out.push({ t, why: "tier", r });
   }
   return out;
 }
@@ -67,8 +77,9 @@ function main() {
     for (const mod of mods) {
       const file = checklistOf(mod);
       if (!file) continue;
-      for (const { t, why } of stale(mod, rows(file), q)) {
+      for (const { t, why, r } of stale(mod, rows(file), q)) {
         if (why === "changed") { console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
+        if (why === "tier") { if (r.tier && r.tier !== "backlog") t.tier = r.tier; else delete t.tier; console.log(`${t.id}: tier ${r.tier || "backlog"} (from the checklist)`); n++; continue; }
         t.status = why === "ticked" ? "done" : "removed";
         console.log(`${t.id}: ${t.status} (row ${why})`);
         n++;
@@ -91,10 +102,10 @@ function main() {
       continue;
     }
     console.log(`${mod.addon}: ${path.relative(mod.dir, file)}`);
-    for (const r of args.includes("--all") ? list.filter((x) => !x.ticked) : todo) console.log(`  ${r.id.padEnd(12)} ${r.text}`);
-    for (const { t, why } of st) console.log(`  stale: ${t.id} (row ${why})`);
+    for (const r of args.includes("--all") ? list.filter((x) => !x.ticked) : todo) console.log(`  ${r.id.padEnd(12)} ${r.tier && r.tier !== "backlog" ? `[${r.tier}] ` : ""}${r.text}`);
+    for (const { t, why, r } of st) console.log(why === "tier" ? `  tier: ${t.id} is ${t.tier || "backlog"}, its row says ${r.tier || "backlog"} (sync applies it)` : `  stale: ${t.id} (row ${why})`);
   }
 }
 
-module.exports = { rows, playable, rowFor, sig, checklistOf };
+module.exports = { rows, playable, rowFor, sig, checklistOf, TIERS };
 if (require.main === module) main();

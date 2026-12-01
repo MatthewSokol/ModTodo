@@ -135,6 +135,28 @@ test("queue add --check makes a two-part task, and refuses a reload need with it
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.3", "--text", "x", "--after", "login"));
 });
 
+test("tiers: --tier, or the checklist row's [beta]/[release] tag, and sync keeps them in step", () => {
+  const file = path.join(code, "RepoA", "TESTING.md");
+  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [beta]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner"].join("\n"));
+  assert.match(run("checklists.js", "--addon", "AddonA"), /2\.5\.1\s+\[beta\] Core feature works\n/);
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.1", "--text", "Core");
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.3", "--text", "Corner", "--tier", "release");
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.2", "--text", "Sticks");
+  const task = (id) => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/" + id);
+  assert.deepStrictEqual([task("2.5.1").tier, task("2.5.3").tier], ["beta", "release"]);
+  assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /tier = "beta"/);
+  const rev = task("2.5.1").rev;
+  // a tag added or changed on the checklist reaches the task at sync, without making it new
+  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [release]", "- [ ] 2.5.2 Settings stick", "- [ ] 2.5.3 Old corner [release]"].join("\n"));
+  assert.match(run("checklists.js", "--addon", "AddonA"), /tier: AddonA\/2\.5\.1 is beta, its row says release/);
+  const s = run("checklists.js", "sync");
+  assert.match(s, /AddonA\/2\.5\.1: tier release/);
+  assert.match(s, /AddonA\/2\.5\.2: tier backlog/);
+  assert.doesNotMatch(s, /2\.5\.3/);
+  assert.deepStrictEqual([task("2.5.1").tier, task("2.5.2").tier, task("2.5.1").rev, task("2.5.1").status], ["release", undefined, rev, "open"]);
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.9", "--text", "x", "--tier", "alpha"));
+});
+
 test("queue add --mins and queue time set the estimate without making the task new", () => {
   run("queue.js", "add", "--addon", "AddonA", "--step", "2.4.1", "--text", "Do it", "--check", "Check it", "--mins", "4", "--check-mins", "0.5");
   const rev = () => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.4.1").rev;
