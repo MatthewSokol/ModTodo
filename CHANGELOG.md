@@ -12,6 +12,7 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 - **Passed, but...:** a sixth answer for a test that passed while something around it misbehaved, with a note (Did it, but... on tasks that confirm themselves). The panel is a little wider to fit it, and `harvest.js` lists it as tick + note.
 
 ### Changed
+- **`checklists.js sync` keeps a unit's tests while its PR is open:** a task numbered `2.2.<PR>.n` isn't retired as gone while that PR is open in the mod's repo (or `gh` can't tell), since its rows are only on the PR's branch.
 - **Bad time nudges instead of hiding:** the test moves a little down the list (more each time, up to three) and waits an hour instead of three, and nothing else pops up on its own for 10 minutes.
 - **Your mod order counts all the way down:** the top three mods' tests get a stronger lift, every other mod you ordered a small one (so a vendor offers your #5's vendor tests before your #12's), and an Urgent mod now beats even your top mod's test for the window you opened.
 

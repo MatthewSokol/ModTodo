@@ -15,6 +15,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { execFileSync } = require("child_process");
 const { myMods, readQueue, writeQueue, buildTasks } = require("./store.js");
 
 const FILES = ["TESTING.md", "docs/release-checklist.md", "docs/RELEASE.md"];
@@ -54,13 +55,36 @@ function rowFor(addon, step) {
 }
 
 // queued tasks vs the checklist: ticked rows, gone rows, rows changed since they were queued
+// A unit's rows are numbered 2.2.<PR>.n and queued on its branch, before main (or whatever is checked
+// out) has them. Such a task isn't gone while PR #<PR> is open in that repo. If gh can't say (offline,
+// no remote), keep it too: never retire a task on a guess. MODTODO_PR_STATE='{"<repo dir name>#36":"OPEN"}'
+// stands in for gh in tests.
+const prCache = new Map();
+function prOpen(dir, step) {
+  const m = /^2\.2\.(\d+)\.[0-9A-Za-z]+/.exec(step);
+  if (!m) return false;
+  const key = `${path.basename(dir)}#${m[1]}`;
+  if (!prCache.has(key)) {
+    let open;
+    if (process.env.MODTODO_PR_STATE) open = JSON.parse(process.env.MODTODO_PR_STATE)[key] === "OPEN";
+    else {
+      try {
+        open = execFileSync("gh", ["pr", "view", m[1], "--json", "state", "-q", ".state"],
+          { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }).trim() === "OPEN";
+      } catch { open = true; } // gh couldn't say: keep it
+    }
+    prCache.set(key, open);
+  }
+  return prCache.get(key);
+}
+
 function stale(mod, list, q) {
   const byId = new Map(list.map((r) => [r.id, r]));
   const out = [];
   for (const t of q.tasks) {
     if (t.addon !== mod.addon || t.status !== "open") continue;
     const r = byId.get(t.step);
-    if (!r) out.push({ t, why: "gone" });
+    if (!r) { if (!prOpen(mod.dir, t.step)) out.push({ t, why: "gone" }); }
     else if (r.ticked) out.push({ t, why: "ticked" });
     else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed" });
     else if ((r.tier || "backlog") !== (t.tier || "backlog")) out.push({ t, why: "tier", r });

@@ -173,6 +173,16 @@ test("a tier tag can sit anywhere on the row; in a tiered checklist untagged row
   assert.doesNotMatch(out, /CurseForge/, "setup stays setup, tagged or not");
 });
 
+test("sync keeps a unit's 2.2.<PR>.n tasks while that PR is open, and retires them once it isn't", () => {
+  fs.writeFileSync(path.join(code, "RepoA", "TESTING.md"), "- [ ] 2.2.4 A row\n");
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.2.36.1", "--text", "From the open PR's branch");
+  const sync = (state) => execFileSync(process.execPath, [path.join(TOOLS, "checklists.js"), "sync"],
+    { env: { ...env, MODTODO_PR_STATE: JSON.stringify(state) }, encoding: "utf8" });
+  assert.doesNotMatch(sync({ "RepoA#36": "OPEN" }), /2\.2\.36\.1/);
+  assert.match(run("queue.js", "list"), /AddonA\/2\.2\.36\.1/);
+  assert.match(sync({ "RepoA#36": "MERGED" }), /AddonA\/2\.2\.36\.1: removed \(row gone\)/);
+});
+
 test("queue add --mins and queue time set the estimate without making the task new", () => {
   run("queue.js", "add", "--addon", "AddonA", "--step", "2.4.1", "--text", "Do it", "--check", "Check it", "--mins", "4", "--check-mins", "0.5");
   const rev = () => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.4.1").rev;
