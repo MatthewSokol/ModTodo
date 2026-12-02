@@ -17,8 +17,9 @@
 const fs = require("fs");
 const path = require("path");
 const { load, arr } = require("./sv.js");
-const { DATA, readQueue, writeQueue, clients, buildTasks } = require("./store.js");
+const { DATA, readQueue, writeQueue, modTodoSVs, buildTasks } = require("./store.js");
 const { rowFor } = require("./checklists.js");
+const { readiness, line } = require("./ready.js");
 
 const args = process.argv.slice(2);
 const flag = (k) => args.includes("--" + k);
@@ -36,21 +37,6 @@ function writeBack(r) {
   return null;
 }
 
-// Every account's ModTodo.lua across the installed clients (or the one given).
-function files() {
-  if (opt("sv")) return [opt("sv")];
-  const out = [];
-  for (const c of clients()) {
-    const acc = path.join(c, "WTF", "Account");
-    if (!fs.existsSync(acc)) continue;
-    for (const a of fs.readdirSync(acc)) {
-      const p = path.join(acc, a, "SavedVariables", "ModTodo.lua");
-      if (fs.existsSync(p)) out.push(p);
-    }
-  }
-  return out;
-}
-
 // { addon: [keys read] }. An older single list (before per-addon tracking) is dropped: it could hide answers.
 const addon = opt("addon");
 let seenByAddon = {};
@@ -63,7 +49,7 @@ const key = (r) => `${r.t}|${r.id}|${r.answer}`;
 const results = [];
 const learned = [];
 let prio = null; // the newest order you set in game (any client or account)
-for (const f of files()) {
+for (const f of modTodoSVs(opt("sv"))) {
   const db = load(f).ModTodoDB;
   if (!db) continue;
   for (const r of arr(db.results)) if (!seen.has(key(r)) && (!opt("addon") || r.addon === opt("addon"))) results.push(r);
@@ -106,6 +92,9 @@ if (flag("json")) {
     const order = arr(prio.order).map((a, i) => `${i + 1}. ${a}${a === prio.urgent ? " (URGENT)" : ""}`);
     console.log(`Mod priorities for the next rollout (set ${when(prio.at)}): ${order.join(", ")}`);
   }
+  // the release bar for this mod's installed Beta (tools/ready.js)
+  const mod = addon && require("./store.js").myMods().find((m) => m.addon === addon);
+  if (mod) for (const r of readiness(mod)) console.log("Release bar: " + line(r).replace(/ {2,}/g, "  "));
 }
 
 // Mark the queue and remember what was shown.

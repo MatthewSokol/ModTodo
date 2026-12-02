@@ -40,6 +40,20 @@ function clients() {
   }
   return out;
 }
+// Every account's ModTodo.lua across the installed clients (or the one given).
+function modTodoSVs(only) {
+  if (only) return [only];
+  const out = [];
+  for (const c of clients()) {
+    const acc = path.join(c, "WTF", "Account");
+    if (!fs.existsSync(acc)) continue;
+    for (const a of fs.readdirSync(acc)) {
+      const p = path.join(acc, a, "SavedVariables", "ModTodo.lua");
+      if (fs.existsSync(p)) out.push(p);
+    }
+  }
+  return out;
+}
 const installedFolders = () => clients().map((c) => path.join(c, "Interface", "AddOns", "ModTodo")).filter((p) => fs.existsSync(p));
 
 // ---- Tasks.lua ----
@@ -108,4 +122,4 @@ function buildTasks(log = console.log) {
   return { count, targets };
 }
 
-module.exports = { REPO, DATA, QUEUE, NEEDS, FRAMES, readQueue, writeQueue, revOf, clients, installedFolders, tasksLua, buildTasks, luaStr, myMods };
+module.exports = { REPO, DATA, QUEUE, NEEDS, FRAMES, readQueue, writeQueue, revOf, clients, modTodoSVs, installedFolders, tasksLua, buildTasks, luaStr, myMods };
