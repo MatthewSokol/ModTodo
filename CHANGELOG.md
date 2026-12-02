@@ -5,6 +5,7 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 ## [Unreleased]
 
 ### Added
+- **Release bar:** Mod Todo counts the days you play with each of your mods' installed version (dates only). `tools/ready.js` gives each mod's line for promoting its Beta: version, play days on it, `[release]` rows done, open problems, and READY once it has 3 days, every row ticked and no problem. `harvest.js --addon` ends with it.
 - **Test tiers:** `queue.js add --tier beta|release|backlog`, or a `[beta]`/`[release]` tag on the checklist row, which `checklists.js` reads and `sync` keeps in step. Untagged tests are backlog.
 - **Time estimates:** every test shows about how long it takes, and the popup's title adds them up. `queue.js add --mins N` (`--check-mins` for a check), `queue.js time` to change only the estimate. The login popup prefers tests of a minute or less.
 - **SETUP and VALIDATION:** a two-part test's row says which half you're on.
