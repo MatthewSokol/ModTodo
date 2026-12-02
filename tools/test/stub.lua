@@ -56,7 +56,7 @@ UIParent = CreateFrame("Frame")
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) wow.printed[#wow.printed + 1] = m end }
 SlashCmdList = {}
 C_AddOns = {
-    GetAddOnMetadata = function(_, k) if k == "Version" then return "v0.0.0-1-gtest" end end,
+    GetAddOnMetadata = function(a, k) if k == "Version" then return wow.version and wow.version[a] or "v0.0.0-1-gtest" end end,
     IsAddOnLoaded = function(a) return wow.loaded[a] and true or false end,
 }
 C_Timer = {

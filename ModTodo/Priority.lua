@@ -111,3 +111,42 @@ end
 ns.On("PLAYER_REGEN_DISABLED", function() if win then win:Hide() end end) -- asked again tomorrow, or /mtd priority
 
 ns.commands.priority = { help = "order your mods for the next rollout", fn = function() ns.ShowPriority("manual") end }
+
+-- ---- play days: the release bar is 3 days played with a Beta installed ----
+-- Per mod and installed version (its TOC Version), the local dates you played with it loaded: counted after
+-- 5 minutes in the world, then every 10, so a quick /reload-and-out doesn't count. Dates only, never names.
+-- tools/ready.js joins them across clients and accounts.
+local Meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+local PLAYED_AFTER, PLAYED_EVERY, KEEP_DAYS, KEEP_VERSIONS = 300, 600, 30, 5
+
+local function Prune(per)
+    local vs = {}
+    for v, e in pairs(per) do vs[#vs + 1] = { v = v, last = e.days[#e.days] or "" } end
+    if #vs <= KEEP_VERSIONS then return end
+    table.sort(vs, function(a, b) return a.last > b.last end)
+    for i = KEEP_VERSIONS + 1, #vs do per[vs[i].v] = nil end
+end
+
+function ns.MarkPlayed()
+    if not ModTodoDB then return end
+    ModTodoDB.played = ModTodoDB.played or {}
+    local today = Today()
+    for _, m in ipairs((ModTodoTasks and ModTodoTasks.mods) or {}) do
+        local v = IsLoaded(m.addon) and Meta and Meta(m.addon, "Version")
+        if v and v ~= "" then
+            local per = ModTodoDB.played[m.addon] or {}
+            ModTodoDB.played[m.addon] = per
+            local e = per[v] or { days = {} }
+            per[v] = e
+            if e.days[#e.days] ~= today then
+                table.insert(e.days, today)
+                if #e.days > KEEP_DAYS then table.remove(e.days, 1) end
+            end
+            Prune(per)
+        end
+    end
+end
+
+local function PlayedTick() ns.MarkPlayed(); C_Timer.After(PLAYED_EVERY, PlayedTick) end
+ns.On("PLAYER_LOGIN", function() C_Timer.After(PLAYED_AFTER, PlayedTick) end)
