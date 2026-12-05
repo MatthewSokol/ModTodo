@@ -1,5 +1,6 @@
-// tools/ready.js: is a mod's Beta ready to promote? 3 play days on the installed version, every [release]
-// row ticked, no open problem.
+// tools/ready.js: is a mod's Beta ready to promote? Its newest shipped Beta (whatever is installed), 3 play
+// days on it or on later dev builds that contain it, every [release] row ticked, no open problem; and its
+// 7-day deadline.
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -10,58 +11,67 @@ const { execFileSync } = require("child_process");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "modtodo-ready-"));
 const wow = path.join(tmp, "wow");
 const code = path.join(tmp, "code");
-const toc = (v) => fs.writeFileSync(path.join(wow, "_forever_", "Interface", "AddOns", "AddonA", "AddonA.toc"), `## Version: ${v}\n`);
+const repo = path.join(code, "RepoA");
 fs.mkdirSync(path.join(wow, "_forever_", "Interface", "AddOns", "AddonA"), { recursive: true });
-fs.mkdirSync(path.join(code, "RepoA", "AddonA"), { recursive: true });
-fs.mkdirSync(path.join(code, "RepoA", ".git"));
-fs.writeFileSync(path.join(code, "RepoA", "AddonA", "AddonA.toc"), "## Interface: 16001\n## Title: Addon A\n");
-const checklist = (rows) => fs.writeFileSync(path.join(code, "RepoA", "TESTING.md"), rows.join("\n") + "\n");
-// two accounts' SavedVariables: their dates join (2026-12-02 in both counts once)
-const sv = (acc, days) => {
+fs.mkdirSync(path.join(repo, "AddonA"), { recursive: true });
+fs.writeFileSync(path.join(repo, "AddonA", "AddonA.toc"), "## Interface: 16001\n## Title: Addon A\n");
+const toc = (v) => fs.writeFileSync(path.join(wow, "_forever_", "Interface", "AddOns", "AddonA", "AddonA.toc"), `## Version: ${v}\n`);
+const checklist = (rows) => fs.writeFileSync(path.join(repo, "TESTING.md"), rows.join("\n") + "\n");
+
+// a real repo: a commit before the Beta, the Beta (tag v1.3.0), and a dev build after it
+const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
+const git = (a, date) => execFileSync("git", a, { cwd: repo, encoding: "utf8",
+  env: { ...process.env, GIT_AUTHOR_DATE: date || ago(10), GIT_COMMITTER_DATE: date || ago(10) } }).trim();
+git(["init", "-q", "-b", "main"]);
+git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "before"]);
+const before = git(["rev-parse", "--short", "HEAD"]);
+git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "beta"]);
+const tagBeta = (daysAgo) => git(["-c", "user.name=t", "-c", "user.email=t@t", "tag", "-f", "-a", "-m", "beta", "v1.3.0", "HEAD"], ago(daysAgo));
+tagBeta(2);
+git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "after"]);
+const after = git(["rev-parse", "--short", "HEAD"]);
+
+// two accounts' SavedVariables: their dates join
+const sv = (acc, played) => {
   const dir = path.join(wow, "_forever_", "WTF", "Account", acc, "SavedVariables");
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "ModTodo.lua"), `ModTodoDB = { ["played"] = { ["AddonA"] = { ["v1.3.0"] = { ["days"] = { ${days.map((d) => `"${d}"`).join(", ")} } } } } }\n`);
+  const per = Object.entries(played).map(([v, days]) => `["${v}"] = { ["days"] = { ${days.map((d) => `"${d}"`).join(", ")} } }`);
+  fs.writeFileSync(path.join(dir, "ModTodo.lua"), `ModTodoDB = { ["played"] = { ["AddonA"] = { ${per.join(", ")} } } }\n`);
 };
-const env = { ...process.env, MODTODO_DATA: path.join(tmp, "data"), WOW_ROOT: wow, MODTODO_CODE: code };
-const ready = () => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), "--json"], { env, encoding: "utf8" }))[0];
+const env = { ...process.env, MODTODO_DATA: path.join(tmp, "data"), WOW_ROOT: wow, MODTODO_CODE: code, MODTODO_NO_GH: "1" };
+const tool = (...a) => execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), ...a], { env, encoding: "utf8" });
+const ready = () => JSON.parse(tool("--json"))[0];
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-test("ready once 3 days are played on the installed Beta, its [release] rows ticked and no problem open", () => {
-  toc("v1.3.0");
+test("days on the Beta and on later dev builds count; a build from before it doesn't", () => {
+  toc(`v1.3.0-1-g${after}`); // a dev build is installed: the Beta still counts
   checklist(["- [x] 2.2.1.1 [release] Core works", "- [ ] 2.2.1.2 [release] New thing works", "- [ ] 2.2.1.3 [beta] Smoke"]);
-  sv("ACC1", ["2026-12-01", "2026-12-02"]);
-  sv("ACC2", ["2026-12-02"]);
-  let r = ready();
-  assert.deepStrictEqual([r.version, r.days, r.release.done, r.release.total, r.ready], ["v1.3.0", 2, 1, 2, false]);
+  sv("ACC1", { "v1.3.0": ["2026-12-01"], [`v1.3.0-1-g${after}`]: ["2026-12-02"], [before]: ["2026-11-20"] });
+  sv("ACC2", { [`v1.3.0-1-g${after}-dirty`]: ["2026-12-02"] });
+  const r = ready();
+  assert.deepStrictEqual([r.beta, r.source, r.days, r.daysOnBeta, r.daysOnDev], ["v1.3.0", "tag", 2, 1, 1]);
   assert.deepStrictEqual(r.missing, ["1 more play day", "1 [release] row: 2.2.1.2"]);
-  sv("ACC2", ["2026-12-03"]);
+  assert.match(tool(), /tag only.*2 play days \(1 on the Beta, 1 on later dev builds\)/);
+});
+
+test("ready once 3 days, every [release] row and no problem", () => {
+  sv("ACC2", { [`v1.3.0-1-g${after}`]: ["2026-12-03"] });
   checklist(["- [x] 2.2.1.1 [release] Core works", "- [x] 2.2.1.2 [release] New thing works", "- [ ] 2.2.1.2.fix Fix the crash"]);
-  r = ready();
-  assert.deepStrictEqual(r.missing, ["1 open problem"], "an open .fix row is a problem");
+  assert.deepStrictEqual(ready().missing, ["1 open problem"], "an open .fix row is a problem");
   checklist(["- [x] 2.2.1.1 [release] Core works", "- [x] 2.2.1.2 [release] New thing works"]);
   assert.strictEqual(ready().ready, true);
 });
 
-test("a dev build or a different version doesn't count", () => {
-  toc("v1.3.0-2-gabc1234");
-  const r = ready();
-  assert.strictEqual(r.days, 0, "days played on v1.3.0 aren't this build's");
-  assert.match(r.missing[0], /dev build/);
-});
-
-test("a Beta shipped 7 days ago is due: promote now, or blocked by an open problem", () => {
-  toc("v1.3.0");
+test("7 days after the Beta shipped: promote now, or blocked by an open problem", () => {
   checklist(["- [ ] 2.2.1.1 [release] Core works"]);
-  const at = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString();
-  const run = (ship) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), "--json"],
-    { env: { ...env, MODTODO_SHIPPED: JSON.stringify({ "RepoA#v1.3.0": ship }) }, encoding: "utf8" }))[0];
-  let r = run(at(5));
+  tagBeta(5);
+  let r = ready();
   assert.deepStrictEqual([r.deadlineDue, r.daysLeft, r.blockers], [false, 2, []]);
-  r = run(at(8));
+  tagBeta(8);
+  r = ready();
   assert.deepStrictEqual([r.deadlineDue, r.blockers], [true, []], "unticked rows don't block the deadline, problems do");
+  assert.match(tool(), /DEADLINE: promote now/);
   checklist(["- [ ] 2.2.1.1 [release] Core works", "- [ ] 2.2.1.1.fix Fix it"]);
-  assert.deepStrictEqual(run(at(8)).blockers, ["1 open problem"]);
-  const out = execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js")],
-    { env: { ...env, MODTODO_SHIPPED: JSON.stringify({ "RepoA#v1.3.0": at(8) }) }, encoding: "utf8" });
-  assert.match(out, /DEADLINE: blocked by 1 open problem/);
+  assert.deepStrictEqual(ready().blockers, ["1 open problem"]);
+  assert.match(tool(), /DEADLINE: blocked by 1 open problem/);
 });

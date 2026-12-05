@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Is a mod's Beta ready to promote to Release? The bar (dev-routine "Betas"): at least 3 days played with
-// that version installed, every [release] row ticked, no open problem, and no Lua errors from it (each mod's
+// that Beta (or a later dev build that contains it) installed, every [release] row ticked, no open problem, and no Lua errors from it (each mod's
 // gate reads BugGrabber; this leaves that to the mod's session). Read-only, safe any time.
 //
 //   node tools/ready.js [--addon X] [--json] [--sv <ModTodo.lua>]
 //
-// Version: the TOC Version installed in each client. Play days: the dates ModTodo saw it loaded (5 minutes
+// Beta: the newest shipped one (GitHub prerelease, else the newest plain vX.Y.Z tag), whatever is installed. Play days: the dates ModTodo saw it loaded (5 minutes
 // or more in the world), joined across clients and accounts. Problems: unticked .fix/.retest rows, the
 // checklist's "Open problems: N", and tests that failed in Mod Todo and weren't re-queued.
 const fs = require("fs");
@@ -18,21 +18,54 @@ const { rows, checklistOf } = require("./checklists.js");
 const DAYS = 3;
 const DEADLINE = 7; // a Beta not promoted or replaced within 7 days is promoted without asking, unless blocked
 const DAY = 86400000;
-
-// When the Beta shipped: the GitHub release for its tag, else the tag's own date (the pushed vX.Y.Z tag is
-// what CurseForge packages). MODTODO_SHIPPED='{"<repo dir name>#v1.3.0":"2026-12-01T00:00:00Z"}' stands in for both.
-function shipped(dir, version) {
-  const tag = "v" + norm(version);
-  if (process.env.MODTODO_SHIPPED) return JSON.parse(process.env.MODTODO_SHIPPED)[path.basename(dir) + "#" + tag] || null;
-  const opts = { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] };
-  for (const [cmd, a] of [["gh", ["release", "view", tag, "--json", "publishedAt", "-q", ".publishedAt"]],
-    ["git", ["for-each-ref", "refs/tags/" + tag, "--format=%(creatordate:iso-strict)"]]]) {
-    try { const out = execFileSync(cmd, a, opts).trim(); if (out) return new Date(out).toISOString(); } catch { /* next */ }
-  }
-  return null;
-}
+const PLAIN = /^v\d+\.\d+\.\d+$/;
 const norm = (v) => String(v).trim().replace(/^v/i, "");
-const isRelease = (v) => /^\d+\.\d+\.\d+$/.test(norm(v));
+
+const git = (dir, a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }).trim();
+
+// The mod's newest shipped Beta, whatever build is installed: the newest plain vX.Y.Z GitHub prerelease,
+// else the newest plain vX.Y.Z tag that isn't a full release yet (a tag is what CurseForge packages).
+// -> { tag, shipped } or null. MODTODO_NO_GH=1 skips gh (tests).
+function beta(dir) {
+  let rels = [];
+  if (!process.env.MODTODO_NO_GH) {
+    try {
+      rels = JSON.parse(execFileSync("gh", ["release", "list", "--limit", "50", "--json", "tagName,isPrerelease,publishedAt"],
+        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] })).filter((r) => PLAIN.test(r.tagName));
+    } catch { /* no gh, no remote */ }
+  }
+  const byTag = (a, b) => b.tagName.localeCompare(a.tagName, undefined, { numeric: true });
+  const pre = rels.filter((r) => r.isPrerelease).sort(byTag)[0];
+  if (pre) return { tag: pre.tagName, shipped: new Date(pre.publishedAt).toISOString(), source: "prerelease" };
+  const full = new Set(rels.filter((r) => !r.isPrerelease).map((r) => r.tagName));
+  let tags = [];
+  try { tags = git(dir, ["tag", "-l", "v*", "--sort=-v:refname"]).split(/\r?\n/).filter((t) => PLAIN.test(t)); } catch { /* not a repo */ }
+  const tag = tags[0];
+  if (!tag || full.has(tag)) return null; // the newest tag was promoted: no Beta waiting
+  let when = null;
+  try { when = new Date(git(dir, ["for-each-ref", "refs/tags/" + tag, "--format=%(creatordate:iso-strict)"])).toISOString(); } catch { /* none */ }
+  // a plain tag marks a Beta and a promoted Release alike: without a GitHub release for it, whether it was
+  // already promoted can't be told from here, so the line says to check
+  return { tag, shipped: when, source: "tag" };
+}
+
+// Does an installed build contain the Beta's code? The Beta itself; a dev build whose git describe hash
+// has the tag as an ancestor (vX.Y.Z-N-g<hash>, candidate/...-g<hash>, or a bare hash); if the hash isn't
+// in the repo, a describe that starts with the tag. A build from before the tag doesn't.
+const ancestry = new Map();
+function contains(dir, tag, v) {
+  if (norm(v) === norm(tag)) return "beta";
+  const m = /(?:^|-g)([0-9a-f]{7,40})(?:-dirty)?$/.exec(v);
+  if (!m) return null;
+  const key = `${dir}|${tag}|${m[1]}`;
+  if (!ancestry.has(key)) {
+    let ok;
+    try { execFileSync("git", ["merge-base", "--is-ancestor", tag, m[1]], { cwd: dir, stdio: "ignore", timeout: 15000 }); ok = true; }
+    catch (e) { ok = e.status === 1 ? false : new RegExp(`^v?${norm(tag).replace(/\./g, "\.")}-\d+-g`).test(v); }
+    ancestry.set(key, ok);
+  }
+  return ancestry.get(key) ? "dev" : null;
+}
 
 // { addon: { normalized version: Set of dates } } from every ModTodo.lua
 function playedDays(svs = modTodoSVs()) {
@@ -69,37 +102,47 @@ function problems(mod, list, q) {
   return { count: Math.max(header, fixes.length) + failed.length, fixes, header, failed };
 }
 
-// One readiness entry per installed version of the mod.
+// One readiness entry per mod that has a Beta waiting or a build installed.
 function readiness(mod, played = playedDays(), q = readQueue(), now = Date.now()) {
   const file = checklistOf(mod);
   const list = file ? rows(file) : [];
   const rel = list.filter((r) => r.tier === "release");
   const p = problems(mod, list, q);
-  return installed(mod.addon).map((version) => {
-    const days = [...((played[mod.addon] || {})[norm(version)] || [])].sort();
-    const done = rel.filter((r) => r.ticked).length;
-    const missing = [];
-    if (!isRelease(version)) missing.push("a dev build, not a Beta");
-    if (days.length < DAYS) missing.push(`${DAYS - days.length} more play day${DAYS - days.length === 1 ? "" : "s"}`);
-    if (done < rel.length) missing.push(`${rel.length - done} [release] row${rel.length - done === 1 ? "" : "s"}: ${rel.filter((r) => !r.ticked).map((r) => r.id).join(", ")}`);
-    if (p.count) missing.push(`${p.count} open problem${p.count === 1 ? "" : "s"}`);
-    // the 7-day deadline. Blockers here are the open problems; Lua errors since it shipped and unanswered
-    // bug reports are for the mod's session to check (its gate, its issues).
-    const ship = isRelease(version) ? shipped(mod.dir, version) : null;
-    const deadline = ship ? new Date(Date.parse(ship) + DEADLINE * DAY).toISOString() : null;
-    const blockers = p.count ? [p.count + " open problem" + (p.count === 1 ? "" : "s")] : [];
-    return { addon: mod.addon, version, days: days.length, lastDay: days[days.length - 1] || null,
-      release: { done, total: rel.length }, problems: p, ready: !missing.length, missing,
-      shipped: ship, deadline, deadlineDue: !!deadline && now >= Date.parse(deadline),
-      daysLeft: deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / DAY)) : null, blockers };
-  });
+  const inst = installed(mod.addon);
+  const b = beta(mod.dir);
+  if (!b && !inst.length) return [];
+  // play days toward the Beta's soak: on the Beta itself, or on a later dev build that contains it
+  const onBeta = new Set(), onDev = new Set();
+  for (const [v, dates] of Object.entries(b ? played[mod.addon] || {} : {})) {
+    const kind = contains(mod.dir, b.tag, v);
+    for (const d of dates) if (kind === "beta") onBeta.add(d); else if (kind === "dev") onDev.add(d);
+  }
+  const days = [...new Set([...onBeta, ...onDev])].sort();
+  const done = rel.filter((r) => r.ticked).length;
+  const missing = [];
+  if (!b) missing.push("no Beta shipped");
+  if (days.length < DAYS) missing.push(`${DAYS - days.length} more play day${DAYS - days.length === 1 ? "" : "s"}`);
+  if (done < rel.length) missing.push(`${rel.length - done} [release] row${rel.length - done === 1 ? "" : "s"}: ${rel.filter((r) => !r.ticked).map((r) => r.id).join(", ")}`);
+  if (p.count) missing.push(`${p.count} open problem${p.count === 1 ? "" : "s"}`);
+  // the 7-day deadline. Blockers here are the open problems; Lua errors since it shipped and unanswered
+  // bug reports are for the mod's session to check (its gate, its issues).
+  const ship = b && b.shipped;
+  const deadline = ship ? new Date(Date.parse(ship) + DEADLINE * DAY).toISOString() : null;
+  const blockers = p.count ? [p.count + " open problem" + (p.count === 1 ? "" : "s")] : [];
+  return [{ addon: mod.addon, beta: b ? b.tag : null, source: b ? b.source : null, installed: inst, days: days.length,
+    daysOnBeta: onBeta.size, daysOnDev: days.length - [...onBeta].length, lastDay: days[days.length - 1] || null,
+    release: { done, total: rel.length }, problems: p, ready: !missing.length, missing,
+    shipped: ship || null, deadline, deadlineDue: !!deadline && now >= Date.parse(deadline),
+    daysLeft: deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / DAY)) : null, blockers }];
 }
 
-const line = (r) => `${r.addon.padEnd(28)} ${r.version.padEnd(28)} ${r.days} play day${r.days === 1 ? " " : "s"}  ` +
+const line = (r) => `${r.addon.padEnd(28)} ${(r.beta ? "Beta " + r.beta : "no Beta").padEnd(14)}${r.source === "tag" ? " (tag only: check it isn't already a Release)" : ""} ` +
+  `${r.days} play day${r.days === 1 ? "" : "s"}${r.daysOnDev ? ` (${r.daysOnBeta} on the Beta, ${r.daysOnDev} on later dev builds)` : ""}  ` +
   `[release] ${r.release.done}/${r.release.total}  problems ${r.problems.count}  ` +
   (r.ready ? "READY to promote (check the gate for Lua errors)" : `not yet: ${r.missing.join("; ")}`) +
   (!r.shipped ? "" : !r.deadlineDue ? `  shipped ${r.shipped.slice(0, 10)}, ${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"} to the deadline`
-    : r.blockers.length ? `  DEADLINE: blocked by ${r.blockers.join("; ")}` : "  DEADLINE: promote now (no blockers; check Lua errors and bug reports)");
+    : r.blockers.length ? `  shipped ${r.shipped.slice(0, 10)}, DEADLINE: blocked by ${r.blockers.join("; ")}` : `  shipped ${r.shipped.slice(0, 10)}, DEADLINE: promote now (no blockers; check Lua errors and bug reports)`);
+
 
 function main() {
   const args = process.argv.slice(2);
