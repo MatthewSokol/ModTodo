@@ -106,3 +106,10 @@ test("when two repos hold the addon, the one whose addon folder changed last win
   assert.strictEqual(JSON.parse(mods).find((m) => m.addon === "AddonA").dir, repo);
   fs.rmSync(mirror, { recursive: true, force: true });
 });
+
+test("a prerelease named (Alpha) is an alpha: no Beta, no deadline, never READY", () => {
+  const r = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), "--json"], { encoding: "utf8",
+    env: { ...env, MODTODO_GH_RELEASES: JSON.stringify({ RepoA: [{ tagName: "v1.3.0", name: "Addon A v1.3.0 (Alpha)", isPrerelease: true, publishedAt: ago(30) }] }) } }))[0];
+  assert.deepStrictEqual([r.beta, r.alpha, r.days, r.deadline, r.deadlineDue, r.ready, r.missing[0]],
+    [null, "v1.3.0", 0, null, false, false, "alpha only, no Beta yet"]);
+});
