@@ -84,7 +84,8 @@ function myMods(root = CODE) {
   if (!fs.existsSync(root)) return [];
   for (const repo of fs.readdirSync(root).sort()) {
     const dir = path.join(root, repo);
-    if (/^[_.]/.test(repo) || !fs.existsSync(path.join(dir, ".git"))) continue;
+    // a linked worktree (.git is a file) is a side branch; the main checkout is the truth
+    if (/^[_.]/.test(repo) || !fs.existsSync(path.join(dir, ".git")) || fs.statSync(path.join(dir, ".git")).isFile()) continue;
     for (const addon of fs.readdirSync(dir).sort()) {
       const toc = path.join(dir, addon, addon + ".toc");
       if (!fs.existsSync(toc)) continue;

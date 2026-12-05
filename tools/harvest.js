@@ -89,7 +89,8 @@ if (flag("json")) {
     if (parts.length) console.log("Learned tests per popup: " + parts.join(", "));
   }
   if (prio) {
-    const order = arr(prio.order).map((a, i) => `${i + 1}. ${a}${a === prio.urgent ? " (URGENT)" : ""}`);
+    const mine = new Set(require("./store.js").myMods().map((m) => m.addon)); // a dropped mod stays in the saved order
+    const order = arr(prio.order).filter((a) => mine.has(a)).map((a, i) => `${i + 1}. ${a}${a === prio.urgent ? " (URGENT)" : ""}`);
     console.log(`Mod priorities for the next rollout (set ${when(prio.at)}): ${order.join(", ")}`);
   }
   // the release bar for this mod's installed Beta (tools/ready.js)
