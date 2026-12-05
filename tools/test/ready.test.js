@@ -26,8 +26,7 @@ git(["init", "-q", "-b", "main"]);
 git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "before"]);
 const before = git(["rev-parse", "--short", "HEAD"]);
 git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "beta"]);
-const tagBeta = (daysAgo) => git(["-c", "user.name=t", "-c", "user.email=t@t", "tag", "-f", "-a", "-m", "beta", "v1.3.0", "HEAD"], ago(daysAgo));
-tagBeta(2);
+git(["-c", "user.name=t", "-c", "user.email=t@t", "tag", "v1.3.0"]);
 git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "after"]);
 const after = git(["rev-parse", "--short", "HEAD"]);
 
@@ -38,8 +37,12 @@ const sv = (acc, played) => {
   const per = Object.entries(played).map(([v, days]) => `["${v}"] = { ["days"] = { ${days.map((d) => `"${d}"`).join(", ")} } }`);
   fs.writeFileSync(path.join(dir, "ModTodo.lua"), `ModTodoDB = { ["played"] = { ["AddonA"] = { ${per.join(", ")} } } }\n`);
 };
-const env = { ...process.env, MODTODO_DATA: path.join(tmp, "data"), WOW_ROOT: wow, MODTODO_CODE: code, MODTODO_NO_GH: "1" };
-const tool = (...a) => execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), ...a], { env, encoding: "utf8" });
+const env = { ...process.env, MODTODO_DATA: path.join(tmp, "data"), WOW_ROOT: wow, MODTODO_CODE: code };
+// GitHub's releases for RepoA, standing in for gh: v1.3.0 as a prerelease shipped that many days ago (null: none)
+let shippedAgo = 2;
+const releases = () => JSON.stringify({ RepoA: shippedAgo === null ? [] : [{ tagName: "v1.3.0", isPrerelease: true, publishedAt: ago(shippedAgo) }] });
+const tool = (...a) => execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), ...a],
+  { env: { ...env, MODTODO_GH_RELEASES: releases() }, encoding: "utf8" });
 const ready = () => JSON.parse(tool("--json"))[0];
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -49,9 +52,9 @@ test("days on the Beta and on later dev builds count; a build from before it doe
   sv("ACC1", { "v1.3.0": ["2026-12-01"], [`v1.3.0-1-g${after}`]: ["2026-12-02"], [before]: ["2026-11-20"] });
   sv("ACC2", { [`v1.3.0-1-g${after}-dirty`]: ["2026-12-02"] });
   const r = ready();
-  assert.deepStrictEqual([r.beta, r.source, r.days, r.daysOnBeta, r.daysOnDev], ["v1.3.0", "tag", 2, 1, 1]);
+  assert.deepStrictEqual([r.beta, r.source, r.days, r.daysOnBeta, r.daysOnDev], ["v1.3.0", "prerelease", 2, 1, 1]);
   assert.deepStrictEqual(r.missing, ["1 more play day", "1 [release] row: 2.2.1.2"]);
-  assert.match(tool(), /tag only.*2 play days \(1 on the Beta, 1 on later dev builds\)/);
+  assert.match(tool(), /Beta v1.3.0 +2 play days \(1 on the Beta, 1 on later dev builds\)/);
 });
 
 test("ready once 3 days, every [release] row and no problem", () => {
@@ -64,14 +67,24 @@ test("ready once 3 days, every [release] row and no problem", () => {
 
 test("7 days after the Beta shipped: promote now, or blocked by an open problem", () => {
   checklist(["- [ ] 2.2.1.1 [release] Core works"]);
-  tagBeta(5);
+  shippedAgo = 5;
   let r = ready();
   assert.deepStrictEqual([r.deadlineDue, r.daysLeft, r.blockers], [false, 2, []]);
-  tagBeta(8);
+  shippedAgo = 8;
   r = ready();
   assert.deepStrictEqual([r.deadlineDue, r.blockers], [true, []], "unticked rows don't block the deadline, problems do");
   assert.match(tool(), /DEADLINE: promote now/);
   checklist(["- [ ] 2.2.1.1 [release] Core works", "- [ ] 2.2.1.1.fix Fix it"]);
   assert.deepStrictEqual(ready().blockers, ["1 open problem"]);
   assert.match(tool(), /DEADLINE: blocked by 1 open problem/);
+});
+
+test("a tag without a GitHub release is status unknown: never READY, never a DEADLINE", () => {
+  shippedAgo = null;
+  checklist(["- [x] 2.2.1.1 [release] Core works"]);
+  const r = ready();
+  assert.deepStrictEqual([r.unknown, r.ready, r.deadline, r.deadlineDue], [true, false, null, false]);
+  const out = tool();
+  assert.match(out, /status unknown: no GitHub release for v1.3.0/);
+  assert.doesNotMatch(out, /READY|DEADLINE/);
 });

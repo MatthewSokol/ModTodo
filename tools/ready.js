@@ -23,30 +23,27 @@ const norm = (v) => String(v).trim().replace(/^v/i, "");
 
 const git = (dir, a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }).trim();
 
-// The mod's newest shipped Beta, whatever build is installed: the newest plain vX.Y.Z GitHub prerelease,
-// else the newest plain vX.Y.Z tag that isn't a full release yet (a tag is what CurseForge packages).
-// -> { tag, shipped } or null. MODTODO_NO_GH=1 skips gh (tests).
+// The mod's newest Beta, whatever build is installed. Only a GitHub prerelease is a Beta: a plain tag marks
+// a Beta, a promoted Release and an old alpha alike, so a deadline never fires on a guess. Looks at the newest
+// plain vX.Y.Z (GitHub release or tag): a prerelease -> { tag, shipped, source: "prerelease" }; a full
+// release -> null (promoted, no Beta waiting); no GitHub release -> { tag, unknown: true }.
+// MODTODO_GH_RELEASES='{"<repo dir name>":[{tagName,isPrerelease,publishedAt}]}' stands in for gh (tests).
 function beta(dir) {
   let rels = [];
-  if (!process.env.MODTODO_NO_GH) {
-    try {
-      rels = JSON.parse(execFileSync("gh", ["release", "list", "--limit", "50", "--json", "tagName,isPrerelease,publishedAt"],
-        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] })).filter((r) => PLAIN.test(r.tagName));
-    } catch { /* no gh, no remote */ }
-  }
-  const byTag = (a, b) => b.tagName.localeCompare(a.tagName, undefined, { numeric: true });
-  const pre = rels.filter((r) => r.isPrerelease).sort(byTag)[0];
-  if (pre) return { tag: pre.tagName, shipped: new Date(pre.publishedAt).toISOString(), source: "prerelease" };
-  const full = new Set(rels.filter((r) => !r.isPrerelease).map((r) => r.tagName));
+  try {
+    rels = process.env.MODTODO_GH_RELEASES ? JSON.parse(process.env.MODTODO_GH_RELEASES)[path.basename(dir)] || []
+      : JSON.parse(execFileSync("gh", ["release", "list", "--limit", "50", "--json", "tagName,isPrerelease,publishedAt"],
+        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }));
+  } catch { /* no gh, offline or no remote: every tag stays unknown */ }
+  rels = rels.filter((r) => PLAIN.test(r.tagName));
   let tags = [];
-  try { tags = git(dir, ["tag", "-l", "v*", "--sort=-v:refname"]).split(/\r?\n/).filter((t) => PLAIN.test(t)); } catch { /* not a repo */ }
-  const tag = tags[0];
-  if (!tag || full.has(tag)) return null; // the newest tag was promoted: no Beta waiting
-  let when = null;
-  try { when = new Date(git(dir, ["for-each-ref", "refs/tags/" + tag, "--format=%(creatordate:iso-strict)"])).toISOString(); } catch { /* none */ }
-  // a plain tag marks a Beta and a promoted Release alike: without a GitHub release for it, whether it was
-  // already promoted can't be told from here, so the line says to check
-  return { tag, shipped: when, source: "tag" };
+  try { tags = git(dir, ["tag", "-l", "v*"]).split(/\r?\n/).filter((t) => PLAIN.test(t)); } catch { /* not a repo */ }
+  const tag = [...new Set([...tags, ...rels.map((r) => r.tagName)])].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
+  if (!tag) return null;
+  const rel = rels.find((r) => r.tagName === tag);
+  if (!rel) return { tag, unknown: true };
+  if (!rel.isPrerelease) return null;
+  return { tag, shipped: new Date(rel.publishedAt).toISOString(), source: "prerelease" };
 }
 
 // Does an installed build contain the Beta's code? The Beta itself; a dev build whose git describe hash
@@ -113,7 +110,7 @@ function readiness(mod, played = playedDays(), q = readQueue(), now = Date.now()
   if (!b && !inst.length) return [];
   // play days toward the Beta's soak: on the Beta itself, or on a later dev build that contains it
   const onBeta = new Set(), onDev = new Set();
-  for (const [v, dates] of Object.entries(b ? played[mod.addon] || {} : {})) {
+  for (const [v, dates] of Object.entries(b && !b.unknown ? played[mod.addon] || {} : {})) {
     const kind = contains(mod.dir, b.tag, v);
     for (const d of dates) if (kind === "beta") onBeta.add(d); else if (kind === "dev") onDev.add(d);
   }
@@ -121,6 +118,7 @@ function readiness(mod, played = playedDays(), q = readQueue(), now = Date.now()
   const done = rel.filter((r) => r.ticked).length;
   const missing = [];
   if (!b) missing.push("no Beta shipped");
+  else if (b.unknown) missing.push(`status unknown: no GitHub release for ${b.tag}`);
   if (days.length < DAYS) missing.push(`${DAYS - days.length} more play day${DAYS - days.length === 1 ? "" : "s"}`);
   if (done < rel.length) missing.push(`${rel.length - done} [release] row${rel.length - done === 1 ? "" : "s"}: ${rel.filter((r) => !r.ticked).map((r) => r.id).join(", ")}`);
   if (p.count) missing.push(`${p.count} open problem${p.count === 1 ? "" : "s"}`);
@@ -129,17 +127,17 @@ function readiness(mod, played = playedDays(), q = readQueue(), now = Date.now()
   const ship = b && b.shipped;
   const deadline = ship ? new Date(Date.parse(ship) + DEADLINE * DAY).toISOString() : null;
   const blockers = p.count ? [p.count + " open problem" + (p.count === 1 ? "" : "s")] : [];
-  return [{ addon: mod.addon, beta: b ? b.tag : null, source: b ? b.source : null, installed: inst, days: days.length,
+  return [{ addon: mod.addon, beta: b ? b.tag : null, source: b && !b.unknown ? b.source : null, unknown: !!(b && b.unknown), installed: inst, days: days.length,
     daysOnBeta: onBeta.size, daysOnDev: days.length - [...onBeta].length, lastDay: days[days.length - 1] || null,
     release: { done, total: rel.length }, problems: p, ready: !missing.length, missing,
     shipped: ship || null, deadline, deadlineDue: !!deadline && now >= Date.parse(deadline),
     daysLeft: deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / DAY)) : null, blockers }];
 }
 
-const line = (r) => `${r.addon.padEnd(28)} ${(r.beta ? "Beta " + r.beta : "no Beta").padEnd(14)}${r.source === "tag" ? " (tag only: check it isn't already a Release)" : ""} ` +
+const line = (r) => `${r.addon.padEnd(28)} ${(!r.beta ? "no Beta" : r.unknown ? r.beta + "?" : "Beta " + r.beta).padEnd(14)} ` +
   `${r.days} play day${r.days === 1 ? "" : "s"}${r.daysOnDev ? ` (${r.daysOnBeta} on the Beta, ${r.daysOnDev} on later dev builds)` : ""}  ` +
   `[release] ${r.release.done}/${r.release.total}  problems ${r.problems.count}  ` +
-  (r.ready ? "READY to promote (check the gate for Lua errors)" : `not yet: ${r.missing.join("; ")}`) +
+  (r.unknown ? `status unknown: no GitHub release for ${r.beta}` : r.ready ? "READY to promote (check the gate for Lua errors)" : `not yet: ${r.missing.join("; ")}`) +
   (!r.shipped ? "" : !r.deadlineDue ? `  shipped ${r.shipped.slice(0, 10)}, ${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"} to the deadline`
     : r.blockers.length ? `  shipped ${r.shipped.slice(0, 10)}, DEADLINE: blocked by ${r.blockers.join("; ")}` : `  shipped ${r.shipped.slice(0, 10)}, DEADLINE: promote now (no blockers; check Lua errors and bug reports)`);
 
