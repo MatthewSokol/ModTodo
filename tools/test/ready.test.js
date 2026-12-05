@@ -48,3 +48,20 @@ test("a dev build or a different version doesn't count", () => {
   assert.strictEqual(r.days, 0, "days played on v1.3.0 aren't this build's");
   assert.match(r.missing[0], /dev build/);
 });
+
+test("a Beta shipped 7 days ago is due: promote now, or blocked by an open problem", () => {
+  toc("v1.3.0");
+  checklist(["- [ ] 2.2.1.1 [release] Core works"]);
+  const at = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString();
+  const run = (ship) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), "--json"],
+    { env: { ...env, MODTODO_SHIPPED: JSON.stringify({ "RepoA#v1.3.0": ship }) }, encoding: "utf8" }))[0];
+  let r = run(at(5));
+  assert.deepStrictEqual([r.deadlineDue, r.daysLeft, r.blockers], [false, 2, []]);
+  r = run(at(8));
+  assert.deepStrictEqual([r.deadlineDue, r.blockers], [true, []], "unticked rows don't block the deadline, problems do");
+  checklist(["- [ ] 2.2.1.1 [release] Core works", "- [ ] 2.2.1.1.fix Fix it"]);
+  assert.deepStrictEqual(run(at(8)).blockers, ["1 open problem"]);
+  const out = execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js")],
+    { env: { ...env, MODTODO_SHIPPED: JSON.stringify({ "RepoA#v1.3.0": at(8) }) }, encoding: "utf8" });
+  assert.match(out, /DEADLINE: blocked by 1 open problem/);
+});

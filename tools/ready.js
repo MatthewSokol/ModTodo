@@ -10,11 +10,27 @@
 // checklist's "Open problems: N", and tests that failed in Mod Todo and weren't re-queued.
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const { load } = require("./sv.js");
 const { myMods, readQueue, clients, modTodoSVs } = require("./store.js");
 const { rows, checklistOf } = require("./checklists.js");
 
 const DAYS = 3;
+const DEADLINE = 7; // a Beta not promoted or replaced within 7 days is promoted without asking, unless blocked
+const DAY = 86400000;
+
+// When the Beta shipped: the GitHub release for its tag, else the tag's own date (the pushed vX.Y.Z tag is
+// what CurseForge packages). MODTODO_SHIPPED='{"<repo dir name>#v1.3.0":"2026-12-01T00:00:00Z"}' stands in for both.
+function shipped(dir, version) {
+  const tag = "v" + norm(version);
+  if (process.env.MODTODO_SHIPPED) return JSON.parse(process.env.MODTODO_SHIPPED)[path.basename(dir) + "#" + tag] || null;
+  const opts = { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] };
+  for (const [cmd, a] of [["gh", ["release", "view", tag, "--json", "publishedAt", "-q", ".publishedAt"]],
+    ["git", ["for-each-ref", "refs/tags/" + tag, "--format=%(creatordate:iso-strict)"]]]) {
+    try { const out = execFileSync(cmd, a, opts).trim(); if (out) return new Date(out).toISOString(); } catch { /* next */ }
+  }
+  return null;
+}
 const norm = (v) => String(v).trim().replace(/^v/i, "");
 const isRelease = (v) => /^\d+\.\d+\.\d+$/.test(norm(v));
 
@@ -54,7 +70,7 @@ function problems(mod, list, q) {
 }
 
 // One readiness entry per installed version of the mod.
-function readiness(mod, played = playedDays(), q = readQueue()) {
+function readiness(mod, played = playedDays(), q = readQueue(), now = Date.now()) {
   const file = checklistOf(mod);
   const list = file ? rows(file) : [];
   const rel = list.filter((r) => r.tier === "release");
@@ -67,14 +83,23 @@ function readiness(mod, played = playedDays(), q = readQueue()) {
     if (days.length < DAYS) missing.push(`${DAYS - days.length} more play day${DAYS - days.length === 1 ? "" : "s"}`);
     if (done < rel.length) missing.push(`${rel.length - done} [release] row${rel.length - done === 1 ? "" : "s"}: ${rel.filter((r) => !r.ticked).map((r) => r.id).join(", ")}`);
     if (p.count) missing.push(`${p.count} open problem${p.count === 1 ? "" : "s"}`);
+    // the 7-day deadline. Blockers here are the open problems; Lua errors since it shipped and unanswered
+    // bug reports are for the mod's session to check (its gate, its issues).
+    const ship = isRelease(version) ? shipped(mod.dir, version) : null;
+    const deadline = ship ? new Date(Date.parse(ship) + DEADLINE * DAY).toISOString() : null;
+    const blockers = p.count ? [p.count + " open problem" + (p.count === 1 ? "" : "s")] : [];
     return { addon: mod.addon, version, days: days.length, lastDay: days[days.length - 1] || null,
-      release: { done, total: rel.length }, problems: p, ready: !missing.length, missing };
+      release: { done, total: rel.length }, problems: p, ready: !missing.length, missing,
+      shipped: ship, deadline, deadlineDue: !!deadline && now >= Date.parse(deadline),
+      daysLeft: deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / DAY)) : null, blockers };
   });
 }
 
 const line = (r) => `${r.addon.padEnd(28)} ${r.version.padEnd(28)} ${r.days} play day${r.days === 1 ? " " : "s"}  ` +
   `[release] ${r.release.done}/${r.release.total}  problems ${r.problems.count}  ` +
-  (r.ready ? "READY to promote (check the gate for Lua errors)" : `not yet: ${r.missing.join("; ")}`);
+  (r.ready ? "READY to promote (check the gate for Lua errors)" : `not yet: ${r.missing.join("; ")}`) +
+  (!r.shipped ? "" : !r.deadlineDue ? `  shipped ${r.shipped.slice(0, 10)}, ${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"} to the deadline`
+    : r.blockers.length ? `  DEADLINE: blocked by ${r.blockers.join("; ")}` : "  DEADLINE: promote now (no blockers; check Lua errors and bug reports)");
 
 function main() {
   const args = process.argv.slice(2);
@@ -87,5 +112,5 @@ function main() {
   else for (const r of out) console.log(line(r));
 }
 
-module.exports = { readiness, playedDays, line, DAYS };
+module.exports = { readiness, playedDays, line, DAYS, DEADLINE };
 if (require.main === module) main();
