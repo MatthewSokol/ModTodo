@@ -120,6 +120,8 @@ function readiness(mod, played = playedDays(), q = readQueue(), now = Date.now()
   if (!b) missing.push("no Beta shipped");
   else if (b.unknown) missing.push(`status unknown: no GitHub release for ${b.tag}`);
   if (days.length < DAYS) missing.push(`${DAYS - days.length} more play day${DAYS - days.length === 1 ? "" : "s"}`);
+  // no [release] rows at all is a checklist this can't read (a page) or one not tagged yet: never READY on that
+  if (!rel.length) missing.push(file ? "no [release] rows in the checklist" : "no checklist file to read [release] rows from");
   if (done < rel.length) missing.push(`${rel.length - done} [release] row${rel.length - done === 1 ? "" : "s"}: ${rel.filter((r) => !r.ticked).map((r) => r.id).join(", ")}`);
   if (p.count) missing.push(`${p.count} open problem${p.count === 1 ? "" : "s"}`);
   // the 7-day deadline. Blockers here are the open problems; Lua errors since it shipped and unanswered

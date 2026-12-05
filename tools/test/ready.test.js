@@ -88,3 +88,21 @@ test("a tag without a GitHub release is status unknown: never READY, never a DEA
   assert.match(out, /status unknown: no GitHub release for v1.3.0/);
   assert.doesNotMatch(out, /READY|DEADLINE/);
 });
+
+test("no [release] rows to read is never READY", () => {
+  shippedAgo = 2;
+  checklist(["- [ ] 2.2.1.3 [beta] Smoke"]);
+  assert.deepStrictEqual(ready().missing, ["no [release] rows in the checklist"]);
+});
+
+test("when two repos hold the addon, the one whose addon folder changed last wins", () => {
+  const mirror = path.join(code, "AaMirror"); // first by name, older
+  fs.mkdirSync(path.join(mirror, "AddonA"), { recursive: true });
+  fs.writeFileSync(path.join(mirror, "AddonA", "AddonA.toc"), "## Title: Addon A\n");
+  const g = (a) => execFileSync("git", a, { cwd: mirror, env: { ...process.env, GIT_AUTHOR_DATE: ago(30), GIT_COMMITTER_DATE: ago(30) } });
+  g(["init", "-q"]); g(["add", "."]); g(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "old"]);
+  git(["add", "."], ago(1)); git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "new"], ago(1));
+  const mods = execFileSync(process.execPath, ["-e", `console.log(JSON.stringify(require(${JSON.stringify(path.join(__dirname, "..", "store.js"))}).myMods()))`], { env, encoding: "utf8" });
+  assert.strictEqual(JSON.parse(mods).find((m) => m.addon === "AddonA").dir, repo);
+  fs.rmSync(mirror, { recursive: true, force: true });
+});

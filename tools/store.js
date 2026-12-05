@@ -73,6 +73,12 @@ const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof",
 // whose TOC matches it (Repo/Addon/Addon.toc). Folders starting with _ or . are skipped. The priority
 // window lists all of them, tests or not.
 const CODE = process.env.MODTODO_CODE || path.join(require("os").homedir(), "code");
+const lastCommit = (dir, sub) => {
+  try {
+    return Number(require("child_process").execFileSync("git", ["log", "-1", "--format=%ct", "--", sub],
+      { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }).trim()) || 0;
+  } catch { return 0; }
+};
 function myMods(root = CODE) {
   const seen = new Map();
   if (!fs.existsSync(root)) return [];
@@ -81,16 +87,19 @@ function myMods(root = CODE) {
     if (/^[_.]/.test(repo) || !fs.existsSync(path.join(dir, ".git"))) continue;
     for (const addon of fs.readdirSync(dir).sort()) {
       const toc = path.join(dir, addon, addon + ".toc");
-      if (seen.has(addon) || !fs.existsSync(toc)) continue;
+      if (!fs.existsSync(toc)) continue;
       const src = fs.readFileSync(toc, "utf8");
       const m = src.match(/^## Title:\s*(.+?)\s*$/m);
       // the plain name: no colour codes, no "(Mage Water & Food)" or "(Classic)" after it
       const title = m ? m[1].replace(/\|c[0-9a-fA-F]{8}|\|r/g, "").replace(/\s*\([^)]*\)\s*$/, "") : addon;
       const iface = ((src.match(/^## Interface:\s*(.+?)\s*$/m) || [])[1] || "").split(/[,\s]+/).map(Number).filter(Boolean);
-      seen.set(addon, { addon, title, iface, dir });
+      // several repos can hold one addon (a public mirror, a dev repo, a stale worktree): keep the one whose
+      // addon folder has the newest commit, the one being worked on; on a tie, the first by name
+      const mod = { addon, title, iface, dir, touched: lastCommit(dir, addon) };
+      if (!seen.has(addon) || mod.touched > seen.get(addon).touched) seen.set(addon, mod);
     }
   }
-  return [...seen.values()];
+  return [...seen.values()].map(({ touched, ...m }) => m);
 }
 
 function tasksLua(q, now = Math.floor(Date.now() / 1000), mods = myMods()) {
