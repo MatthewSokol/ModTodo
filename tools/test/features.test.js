@@ -54,7 +54,7 @@ test("released, beta or dev, dated by the first release that carried it", () => 
     ];
     const got = featuresOf({ addon: "A", title: "Addon", dir }, rels).map((f) => [f.name, f.status, new Date(f.at * 1000).toISOString().slice(0, 10)]);
     assert.deepStrictEqual(got, [
-      ["Ledger", "dev", "2026-11-01"], // not in any release: the day it went into the changelog
+      ["Ledger", "dev", "2026-11-01"], // not in any release: the day it went into the changelog (the alpha is older than it)
       ["Profiles", "beta", "2026-12-01"], // the alpha after it doesn't count
       ["A Self-test button in the stats window", "released", "2026-11-20"],
     ]);
@@ -70,4 +70,14 @@ test("a refresh says what changed: new, status or version moved, gone", () => {
     "  + Mod A: A very long line... (not released, Unreleased)  check: no bold name in the changelog line",
     "  - Mod A: Gone (gone from the changelog)",
   ]);
+});
+
+test("an alpha (a prerelease named (Alpha)) gets its own status", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "modtodo-features-"));
+  try {
+    fs.writeFileSync(path.join(dir, "CHANGELOG.md"), "## [0.0.1] - 2026-11-29\n\n### Added\n\n- **Rolls:** roll.\n");
+    const got = featuresOf({ addon: "A", title: "Addon", dir },
+      [{ tagName: "v0.0.1", name: "Addon v0.0.1 (Alpha)", isPrerelease: true, publishedAt: "2026-11-30T10:00:00Z" }]);
+    assert.deepStrictEqual([got[0].status, new Date(got[0].at * 1000).toISOString().slice(0, 10)], ["alpha", "2026-11-30"]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

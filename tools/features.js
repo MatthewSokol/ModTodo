@@ -8,7 +8,7 @@
 // Public mod: its TOC has X-Curse-Project-ID (it's on CurseForge). Feature: a bullet under "### Added" in the
 // mod's CHANGELOG.md, named by its bold lead ("**Ledger:** ..." -> Ledger). Status: a GitHub release (full)
 // at or after the feature's version -> released; else a Beta (a prerelease not named "(Alpha)") -> beta;
-// else (Unreleased, a candidate, an alpha) -> dev. Date: the first such release's publish date, or for dev
+// else an alpha (a prerelease named "(Alpha)") -> alpha; else (Unreleased, a candidate) -> dev. Date: the first such release's publish date, or for dev
 // the day the line went into the changelog (git blame).
 const fs = require("fs");
 const path = require("path");
@@ -69,9 +69,10 @@ function featuresOf(mod, rels = releases(mod.dir), now = Math.floor(Date.now() /
     const after = f.ver ? rels.filter((r) => cmp(r.tagName, f.ver) >= 0) : [];
     const released = first(after.filter((r) => !r.isPrerelease));
     const beta = first(after.filter((r) => r.isPrerelease && !isAlpha(r)));
-    const status = released ? "released" : beta ? "beta" : "dev";
+    const alpha = first(after.filter((r) => r.isPrerelease && isAlpha(r)));
+    const status = released ? "released" : beta ? "beta" : alpha ? "alpha" : "dev";
     return { addon: mod.addon, mod: mod.title, name: nameOf(f.text), text: f.text.replace(/\s+/g, " ").slice(0, 400),
-      ver: f.ver || "Unreleased", status, at: released || beta || when[f.line] || now };
+      ver: f.ver || "Unreleased", status, at: released || beta || alpha || when[f.line] || now };
   });
 }
 
@@ -84,7 +85,7 @@ function collect(mods = myMods()) {
 
 // What changed between two lists: new features, status (or version) changes, and ones gone from a changelog.
 // A new feature whose name had to be cut short has no bold lead in its changelog line: worth a look.
-const LABEL = { dev: "not released", beta: "Beta", released: "released" };
+const LABEL = { dev: "not released", alpha: "alpha", beta: "Beta", released: "released" };
 function diff(before, after) {
   const key = (f) => f.addon + "|" + f.name;
   const old = new Map(before.map((f) => [key(f), f]));

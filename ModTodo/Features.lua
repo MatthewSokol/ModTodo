@@ -1,14 +1,15 @@
 -- Your public mods' features and where each stands, at every character login (once things settle, at a
--- quiet moment) and with /mtd features. Features tab: oldest status first, not released in red, Beta in
--- yellow, released in green and hidden unless "Show released". Totals tab: counts per mod and overall.
+-- quiet moment) and with /mtd features. Features tab: oldest status first, not released in red, alpha in
+-- orange, Beta in yellow, released in green and hidden unless "Show released". Each row has a soft tint
+-- and a bar of its colour, with the status written in it. Totals tab: counts per mod and overall.
 -- The list comes from tools/features.js, through Tasks.lua.
 local _, ns = ...
 
-local W, H, ROW, PAD, TOP = 760, 460, 18, 12, 84
-local BG = { dev = { 1, 0.74, 0.74 }, beta = { 1, 0.95, 0.66 }, released = { 0.72, 0.93, 0.72 } }
-local LABEL = { dev = "Not released", beta = "Beta", released = "Released" }
-local LIST_COLS = { { "Mod", 200 }, { "Feature", 330 }, { "Status", 90 }, { "Since", 80 } }
-local TOTAL_COLS = { { "Mod", 230 }, { "Features", 70 }, { "Not released", 90 }, { "Beta", 60 }, { "Released", 70 }, { "Last change", 160 } }
+local W, H, ROW, PAD, TOP = 780, 480, 22, 12, 88
+local BG = { dev = { 1, 0.6, 0.6 }, alpha = { 1, 0.75, 0.5 }, beta = { 1, 0.9, 0.5 }, released = { 0.6, 0.9, 0.6 } }
+local LABEL = { dev = "Not released", alpha = "Alpha", beta = "Beta", released = "Released" }
+local LIST_COLS = { { "Mod", 200 }, { "Feature", 340 }, { "Status", 100 }, { "Since", 90 } }
+local TOTAL_COLS = { { "Mod", 230 }, { "Features", 70 }, { "Not released", 95 }, { "Alpha", 55 }, { "Beta", 55 }, { "Released", 75 }, { "Last change", 140 } }
 local win
 local tab, showReleased = "list", false
 
@@ -33,11 +34,11 @@ end
 -- median and newest of the mods' last changes.
 function ns.FeatureTotals()
     local by, mods = {}, {}
-    local all = { mod = "Total", total = 0, dev = 0, beta = 0, released = 0 }
+    local all = { mod = "Total", total = 0, dev = 0, alpha = 0, beta = 0, released = 0 }
     for _, f in ipairs(ns.Features()) do
         local m = by[f.addon]
         if not m then
-            m = { addon = f.addon, mod = f.mod or f.addon, total = 0, dev = 0, beta = 0, released = 0, last = 0 }
+            m = { addon = f.addon, mod = f.mod or f.addon, total = 0, dev = 0, alpha = 0, beta = 0, released = 0, last = 0 }
             by[f.addon] = m; mods[#mods + 1] = m
         end
         m.total, all.total = m.total + 1, all.total + 1
@@ -56,10 +57,10 @@ end
 
 -- ---- window ----
 local function Cells(parent, cols, y, font)
-    local cells, x = {}, 6
+    local cells, x = {}, 12
     for i, c in ipairs(cols) do
-        local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-        fs:SetPoint("TOPLEFT", x, y); fs:SetWidth(c[2] - 8); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+        local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+        fs:SetPoint("LEFT", x, y); fs:SetWidth(c[2] - 10); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
         cells[i], x = fs, x + c[2]
     end
     return cells
@@ -71,8 +72,9 @@ local function Row(view, i)
     r = CreateFrame("Frame", nil, view.content)
     r:SetSize(W - 2 * PAD - 30, ROW)
     r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-    r.cells = Cells(r, view.cols, -3)
+    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetPoint("TOPLEFT", 0, -1); r.bg:SetPoint("BOTTOMRIGHT", 0, 1)
+    r.bar = r:CreateTexture(nil, "BORDER"); r.bar:SetPoint("TOPLEFT", 0, -1); r.bar:SetPoint("BOTTOMLEFT", 0, 1); r.bar:SetWidth(4)
+    r.cells = Cells(r, view.cols, 0)
     r:EnableMouse(true)
     r:SetScript("OnEnter", function(self)
         if not self.tip then return end
@@ -97,7 +99,7 @@ local Layout
 local function View(name, cols)
     local v = { rows = {}, cols = cols }
     v.header = CreateFrame("Frame", nil, win); v.header:SetSize(W - 2 * PAD, ROW); v.header:SetPoint("TOPLEFT", PAD, -TOP + ROW + 2)
-    for i, fs in ipairs(Cells(v.header, cols, -3, "GameFontNormalSmall")) do fs:SetText(cols[i][1]) end
+    for i, fs in ipairs(Cells(v.header, cols, 0, "GameFontNormal")) do fs:SetText(cols[i][1]) end
     v.scroll = CreateFrame("ScrollFrame", name, win, "UIPanelScrollFrameTemplate")
     v.scroll:SetPoint("TOPLEFT", PAD, -TOP); v.scroll:SetPoint("BOTTOMRIGHT", -PAD - 24, 40)
     v.content = CreateFrame("Frame", nil, v.scroll); v.content:SetSize(W - 2 * PAD - 30, ROW)
@@ -115,11 +117,15 @@ Layout = function()
     win.tabTotals:SetText(isList and "Totals" or "|cffffffffTotals|r")
     if isList then
         local list = ns.FeatureRows(showReleased)
+        local n = 0
         Fill(win.list, list, function(r, f)
             local c = BG[f.status] or BG.dev
-            r.bg:SetColorTexture(c[1], c[2], c[3], 0.9)
+            n = n + 1
+            r.bg:SetColorTexture(c[1], c[2], c[3], n % 2 == 0 and 0.13 or 0.09) -- a soft tint, a little stronger every other row
+            r.bar:SetColorTexture(c[1], c[2], c[3], 1); r.bar:Show()
             local v = { f.mod or f.addon, f.name, LABEL[f.status] or f.status, Day(f.at) }
-            for i, fs in ipairs(r.cells) do fs:SetText(v[i]); fs:SetTextColor(0.1, 0.1, 0.1) end
+            local colors = { { 0.72, 0.74, 0.78 }, { 0.95, 0.95, 0.95 }, c, { 0.72, 0.74, 0.78 } }
+            for i, fs in ipairs(r.cells) do fs:SetText(v[i]); fs:SetTextColor(colors[i][1], colors[i][2], colors[i][3]) end
             r.tip = (f.name or "") .. " (" .. (f.ver or "?") .. ")\n" .. (f.text or "")
         end)
         win.empty:SetShown(#list == 0)
@@ -128,13 +134,26 @@ Layout = function()
         local mods, all = ns.FeatureTotals()
         local list = {}
         for _, m in ipairs(mods) do list[#list + 1] = m end
+        -- the total, then the newest, median and oldest of the mods' last changes, each on its own row
         list[#list + 1] = all
+        if #mods > 0 then
+            list[#list + 1] = { mod = "Newest last change", last = all.newest, summary = true }
+            list[#list + 1] = { mod = "Median last change", last = all.median, summary = true }
+            list[#list + 1] = { mod = "Oldest last change", last = all.oldest, summary = true }
+        end
+        local n = 0
         Fill(win.totals, list, function(r, m)
-            local last = m.last and Day(m.last) or string.format("newest %s, median %s, oldest %s", Day(m.newest), Day(m.median), Day(m.oldest))
-            local v = { m.mod, m.total, m.dev, m.beta, m.released, last }
-            r.bg:SetColorTexture(1, 1, 1, m == all and 0.12 or 0.04)
-            for i, fs in ipairs(r.cells) do fs:SetText(tostring(v[i])); fs:SetTextColor(1, 1, 1) end
-            r.tip = m == all and "Last change: the newest, median and oldest of the mods' last status changes." or nil
+            n = n + 1
+            local v = m.summary and { m.mod, "", "", "", "", "", Day(m.last) }
+                or { m.mod, m.total, m.dev, m.alpha, m.beta, m.released, m == all and "" or Day(m.last) }
+            r.bg:SetColorTexture(1, 1, 1, (m == all or m.summary) and 0.1 or (n % 2 == 0 and 0.06 or 0.03))
+            r.bar:Hide()
+            local gold = m == all or m.summary
+            for i, fs in ipairs(r.cells) do
+                fs:SetText(tostring(v[i]))
+                if gold then fs:SetTextColor(1, 0.82, 0) else fs:SetTextColor(0.92, 0.92, 0.92) end
+            end
+            r.tip = m.summary and "Across your mods: each mod's last status change, and this one of them." or nil
         end)
         win.empty:SetShown(#mods == 0)
     end

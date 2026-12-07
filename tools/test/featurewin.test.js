@@ -9,6 +9,7 @@ const TASKS = `ModTodoTasks = { generated = 1, features = {
   { addon = "A", mod = "Mod A", name = "Old", status = "released", at = 100 },
   { addon = "B", mod = "Mod B", name = "Trying", status = "beta", at = 200 },
   { addon = "C", mod = "Mod C", name = "Done", status = "released", at = 50 },
+  { addon = "D", mod = "Mod D", name = "Early", status = "alpha", at = 250 },
 }, tasks = {
   { id = "A/1", addon = "A", step = "1", rev = "r1", added = 1, text = "quick", quick = true },
 } }`;
@@ -24,16 +25,22 @@ function game() {
 
 test("oldest status first; released only when asked", () => {
   const g = game();
-  assert.strictEqual(g.lua(`return names(NS.FeatureRows(false))`), "Trying,New");
-  assert.strictEqual(g.lua(`return names(NS.FeatureRows(true))`), "Done,Old,Trying,New");
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(false))`), "Trying,Early,New");
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(true))`), "Done,Old,Trying,Early,New");
 });
 
 test("totals per mod, least recently changed first, and overall with oldest, median and newest", () => {
   const g = game();
   assert.strictEqual(g.lua(`local mods, all = NS.FeatureTotals()
-    local t = {} for _, m in ipairs(mods) do t[#t+1] = m.addon .. ":" .. m.total .. "/" .. m.dev .. "/" .. m.beta .. "/" .. m.released .. "@" .. m.last end
-    return table.concat(t, " ") .. " | " .. all.total .. "/" .. all.dev .. "/" .. all.beta .. "/" .. all.released .. " " .. all.oldest .. "," .. all.median .. "," .. all.newest`),
-  "C:1/0/0/1@50 B:1/0/1/0@200 A:2/1/0/1@300 | 4/1/1/2 50,200,300");
+    local t = {} for _, m in ipairs(mods) do t[#t+1] = m.addon .. ":" .. m.total .. "/" .. m.dev .. "/" .. m.alpha .. "/" .. m.beta .. "/" .. m.released .. "@" .. m.last end
+    return table.concat(t, " ") .. " | " .. all.total .. "/" .. all.dev .. "/" .. all.alpha .. "/" .. all.beta .. "/" .. all.released .. " " .. all.oldest .. "," .. all.median .. "," .. all.newest`),
+  "C:1/0/0/0/1@50 B:1/0/0/1/0@200 D:1/0/1/0/0@250 A:2/1/0/0/1@300 | 5/1/1/1/2 50,225,300");
+});
+
+test("both tabs draw", () => {
+  const g = game();
+  g.lua(`NS.ShowFeatures("manual", "totals"); NS.ShowFeatures("manual", "list")`);
+  assert.strictEqual(g.lua(`return tostring(NS.FeaturesShown())`), "true");
 });
 
 test("every login shows it once settled; the login tests come after it closes; a /reload shows nothing", () => {
