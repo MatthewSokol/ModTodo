@@ -14,5 +14,6 @@ Engine.lua
 Scheduler.lua
 Panel.lua
 Priority.lua
+Features.lua
 Settings.lua
 Tests.lua

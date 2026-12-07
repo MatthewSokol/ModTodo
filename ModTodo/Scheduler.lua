@@ -68,7 +68,7 @@ function ns.Tick()
         if ns.PanelResume then ns.PanelResume() end -- back after combat, once things are quiet
         return
     end
-    if ns.PriorityShown and ns.PriorityShown() then return end -- one window at a time
+    if (ns.PriorityShown and ns.PriorityShown()) or (ns.FeaturesShown and ns.FeaturesShown()) then return end -- one window at a time
     local ok, _, semi = ns.CanInterrupt()
     if not ok then return end
     local light = semi and SEMI or nil
@@ -81,6 +81,12 @@ function ns.Tick()
     if ns.checkAt and GetTime() >= ns.checkAt then
         ns.checkAt = nil
         if ns.Pop("check", function(task) return ns.Part(task) == "b" end, { max = 5, noLearn = true }) then return end
+    end
+    -- Logging on to a character: your mods' features first, then the login tests once it closes.
+    if ns.featuresAt and GetTime() >= ns.featuresAt then
+        ns.featuresAt = nil
+        ns.ShowFeatures("login")
+        return
     end
     -- You just said Bad time: nothing more pops up on its own for a little while.
     if ns.quietUntil and GetTime() < ns.quietUntil then return end

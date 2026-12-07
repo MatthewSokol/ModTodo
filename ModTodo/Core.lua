@@ -11,7 +11,8 @@ ns.DEFAULTS = {
     chatLog = true,     -- your first answer turns on the chat log; answers leave an [MTD] line for tools/chatlog.js
     gapMin = 50,        -- minutes between timed popups: a random gap in [gapMin, gapMax], about an hour
     gapMax = 70,
-    loginTests = true,  -- one or two quick tests when you log on to a character
+    loginTests = true,
+    loginFeatures = true, -- your mods' features at every character login  -- one or two quick tests when you log on to a character
     opportunities = true, -- offer fitting tasks when you open a mailbox, the AH, ... or enter a task's zone
     sound = true,
     fadeMin = 3,        -- an untouched popup hides itself after this many minutes
@@ -94,7 +95,7 @@ end
 -- ---- slash commands ----
 -- Modules add subcommands: ns.commands.now = { help = "...", fn = function(rest) end }.
 ns.commands = {}
-local ORDER = { "now", "list", "status", "priority", "settings", "log", "ping", "export", "test" }
+local ORDER = { "now", "list", "status", "features", "priority", "settings", "log", "ping", "export", "test" }
 
 local function Help()
     ns.Print("commands (/mtd or /modtodo):")
