@@ -29,14 +29,18 @@ const git = (dir, a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", tim
 // release -> null (promoted, no Beta waiting); a prerelease named "(Alpha)" -> { tag, alpha: true }; no GitHub
 // release -> { tag, unknown: true }.
 // MODTODO_GH_RELEASES='{"<repo dir name>":[{tagName,name,isPrerelease,publishedAt}]}' stands in for gh (tests).
-function beta(dir) {
-  let rels = [];
+// A repo's GitHub releases with a plain vX.Y.Z tag ([] without gh, offline or no remote).
+function releases(dir) {
   try {
-    rels = process.env.MODTODO_GH_RELEASES ? JSON.parse(process.env.MODTODO_GH_RELEASES)[path.basename(dir)] || []
+    return (process.env.MODTODO_GH_RELEASES ? JSON.parse(process.env.MODTODO_GH_RELEASES)[path.basename(dir)] || []
       : JSON.parse(execFileSync("gh", ["release", "list", "--limit", "50", "--json", "tagName,name,isPrerelease,publishedAt"],
-        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }));
-  } catch { /* no gh, offline or no remote: every tag stays unknown */ }
-  rels = rels.filter((r) => PLAIN.test(r.tagName));
+        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }))).filter((r) => PLAIN.test(r.tagName));
+  } catch { return []; }
+}
+const isAlpha = (r) => /\(Alpha\)/i.test(r.name || ""); // "<Name> vX.Y.Z (Alpha)": never a Beta
+
+function beta(dir) {
+  const rels = releases(dir); // none: every tag stays unknown
   let tags = [];
   try { tags = git(dir, ["tag", "-l", "v*"]).split(/\r?\n/).filter((t) => PLAIN.test(t)); } catch { /* not a repo */ }
   const tag = [...new Set([...tags, ...rels.map((r) => r.tagName)])].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
@@ -44,7 +48,7 @@ function beta(dir) {
   const rel = rels.find((r) => r.tagName === tag);
   if (!rel) return { tag, unknown: true };
   if (!rel.isPrerelease) return null;
-  if (/(Alpha)/i.test(rel.name || "")) return { tag, alpha: true }; // "<Name> vX.Y.Z (Alpha)": never a Beta
+  if (isAlpha(rel)) return { tag, alpha: true };
   return { tag, shipped: new Date(rel.publishedAt).toISOString(), source: "prerelease" };
 }
 
@@ -158,5 +162,5 @@ function main() {
   else for (const r of out) console.log(line(r));
 }
 
-module.exports = { readiness, playedDays, line, DAYS, DEADLINE };
+module.exports = { readiness, playedDays, line, releases, isAlpha, DAYS, DEADLINE };
 if (require.main === module) main();

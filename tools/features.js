@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Your public mods' features and where each stands: not released, in a Beta, or released, with the date it
+// got there. Mod Todo shows the list at every character login (/mtd features).
+//
+//   node tools/features.js            refresh the list (asks GitHub) and write Tasks.lua everywhere
+//   node tools/features.js --print [--json]   print the saved list, oldest status first
+//
+// Public mod: its TOC has X-Curse-Project-ID (it's on CurseForge). Feature: a bullet under "### Added" in the
+// mod's CHANGELOG.md, named by its bold lead ("**Ledger:** ..." -> Ledger). Status: a GitHub release (full)
+// at or after the feature's version -> released; else a Beta (a prerelease not named "(Alpha)") -> beta;
+// else (Unreleased, a candidate, an alpha) -> dev. Date: the first such release's publish date, or for dev
+// the day the line went into the changelog (git blame).
+const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+const { DATA, FEATURES: CACHE, readFeatures, myMods, buildTasks } = require("./store.js");
+const { releases, isAlpha } = require("./ready.js");
+
+const cmp = (a, b) => String(a).replace(/^v/, "").localeCompare(String(b).replace(/^v/, ""), undefined, { numeric: true });
+
+// "## [1.1.0] - 2026-11-30", "## 1.0.1 (2026-12-02)", "## [Unreleased]" -> sections of Added bullets
+function parseChangelog(text) {
+  const out = [];
+  let ver, added = false, cur = null;
+  text.split(/\r?\n/).forEach((l, i) => {
+    const h2 = /^## \[?([^\]\s(]+)\]?/.exec(l);
+    if (h2) { ver = /^unreleased$/i.test(h2[1]) ? null : h2[1]; added = false; cur = null; return; }
+    if (/^### /.test(l)) { added = /^### Added/i.test(l); cur = null; return; }
+    if (ver === undefined || !added) return;
+    const b = /^[-*] (.*)/.exec(l);
+    if (b) out.push(cur = { ver, line: i + 1, text: b[1] });
+    else if (cur && /^\s+\S/.test(l)) cur.text += " " + l.trim();
+    else cur = null;
+  });
+  return out;
+}
+
+function nameOf(text) {
+  const t = text.replace(/\s+/g, " ").trim();
+  const bold = /^\*\*(.+?)\*\*/.exec(t);
+  const n = (bold ? bold[1] : t.split(/: |\. |; /)[0]).replace(/[`*]/g, "").replace(/[:.]\s*$/, "").trim();
+  return n.length > 70 ? n.slice(0, 67) + "..." : n;
+}
+
+// line number -> unix time it was written, from git blame (uncommitted lines: now)
+function blame(dir, file) {
+  const out = {};
+  try {
+    const txt = execFileSync("git", ["blame", "--line-porcelain", "--", file], { cwd: dir, encoding: "utf8",
+      maxBuffer: 64 << 20, timeout: 30000, stdio: ["ignore", "pipe", "ignore"] });
+    let line, t;
+    for (const l of txt.split("\n")) {
+      const h = /^[0-9a-f]{40} \d+ (\d+)/.exec(l);
+      if (h) line = Number(h[1]);
+      else if (l.startsWith("author-time ")) { t = Number(l.slice(12)); out[line] = t; }
+    }
+  } catch { /* not committed */ }
+  return out;
+}
+
+function featuresOf(mod, rels = releases(mod.dir), now = Math.floor(Date.now() / 1000)) {
+  const file = path.join(mod.dir, "CHANGELOG.md");
+  if (!fs.existsSync(file)) return [];
+  const when = blame(mod.dir, "CHANGELOG.md");
+  const first = (list) => list.length ? Math.min(...list.map((r) => Math.floor(Date.parse(r.publishedAt) / 1000))) : null;
+  return parseChangelog(fs.readFileSync(file, "utf8")).map((f) => {
+    const after = f.ver ? rels.filter((r) => cmp(r.tagName, f.ver) >= 0) : [];
+    const released = first(after.filter((r) => !r.isPrerelease));
+    const beta = first(after.filter((r) => r.isPrerelease && !isAlpha(r)));
+    const status = released ? "released" : beta ? "beta" : "dev";
+    return { addon: mod.addon, mod: mod.title, name: nameOf(f.text), text: f.text.replace(/\s+/g, " ").slice(0, 400),
+      ver: f.ver || "Unreleased", status, at: released || beta || when[f.line] || now };
+  });
+}
+
+const isPublic = (mod) => /^## X-Curse-Project-ID:\s*\d+/m.test(fs.readFileSync(path.join(mod.dir, mod.addon, mod.addon + ".toc"), "utf8"));
+
+// Every public mod's features, oldest status first.
+function collect(mods = myMods()) {
+  return mods.filter(isPublic).flatMap((m) => featuresOf(m)).sort((a, b) => a.at - b.at || a.mod.localeCompare(b.mod));
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("--print")) {
+    const list = readFeatures();
+    if (args.includes("--json")) return console.log(JSON.stringify(list, null, 2));
+    for (const f of list) console.log(`${new Date(f.at * 1000).toISOString().slice(0, 10)}  ${f.status.padEnd(8)} ${f.mod.padEnd(28)} ${f.name}`);
+    return;
+  }
+  const features = collect();
+  fs.mkdirSync(DATA, { recursive: true });
+  fs.writeFileSync(CACHE, JSON.stringify({ at: Math.floor(Date.now() / 1000), features }, null, 1) + "\n");
+  const n = (s) => features.filter((f) => f.status === s).length;
+  console.log(`Features: ${features.length} (${n("dev")} not released, ${n("beta")} in a Beta, ${n("released")} released)`);
+  buildTasks();
+}
+
+module.exports = { parseChangelog, nameOf, featuresOf, collect, refresh: main };
+if (require.main === module) main();
