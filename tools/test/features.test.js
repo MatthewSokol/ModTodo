@@ -60,3 +60,14 @@ test("released, beta or dev, dated by the first release that carried it", () => 
     ]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a refresh says what changed: new, status or version moved, gone", () => {
+  const { diff } = require("../features.js");
+  const f = (name, status, ver) => ({ addon: "A", mod: "Mod A", name, status, ver });
+  assert.deepStrictEqual(diff([f("Kept", "dev", "Unreleased"), f("Moved", "dev", "Unreleased"), f("Gone", "beta", "1.0.0")],
+    [f("Kept", "dev", "Unreleased"), f("Moved", "beta", "1.1.0"), f("A very long line...", "dev", "Unreleased")]), [
+    "  ~ Mod A: Moved: not released Unreleased -> Beta 1.1.0",
+    "  + Mod A: A very long line... (not released, Unreleased)  check: no bold name in the changelog line",
+    "  - Mod A: Gone (gone from the changelog)",
+  ]);
+});

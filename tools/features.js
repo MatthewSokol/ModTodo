@@ -38,8 +38,10 @@ function parseChangelog(text) {
 function nameOf(text) {
   const t = text.replace(/\s+/g, " ").trim();
   const bold = /^\*\*(.+?)\*\*/.exec(t);
-  const n = (bold ? bold[1] : t.split(/: |\. |; /)[0]).replace(/[`*]/g, "").replace(/[:.]\s*$/, "").trim();
-  return n.length > 70 ? n.slice(0, 67) + "..." : n;
+  // no bold lead: the first clause, before a colon, period, semicolon, dash or bracket
+  let n = (bold ? bold[1] : t.split(/: |\. |; | - | \(/)[0]).replace(/[`*]/g, "").replace(/[:.,]\s*$/, "").trim();
+  if (n.length > 60) n = n.slice(0, 60).replace(/[\s,/]+\S*$/, "") + "...";
+  return n;
 }
 
 // line number -> unix time it was written, from git blame (uncommitted lines: now)
@@ -80,6 +82,23 @@ function collect(mods = myMods()) {
   return mods.filter(isPublic).flatMap((m) => featuresOf(m)).sort((a, b) => a.at - b.at || a.mod.localeCompare(b.mod));
 }
 
+// What changed between two lists: new features, status (or version) changes, and ones gone from a changelog.
+// A new feature whose name had to be cut short has no bold lead in its changelog line: worth a look.
+const LABEL = { dev: "not released", beta: "Beta", released: "released" };
+function diff(before, after) {
+  const key = (f) => f.addon + "|" + f.name;
+  const old = new Map(before.map((f) => [key(f), f]));
+  const out = [];
+  for (const f of after) {
+    const o = old.get(key(f));
+    old.delete(key(f));
+    if (!o) out.push(`  + ${f.mod}: ${f.name} (${LABEL[f.status]}, ${f.ver})` + (f.name.endsWith("...") ? "  check: no bold name in the changelog line" : ""));
+    else if (o.status !== f.status || o.ver !== f.ver) out.push(`  ~ ${f.mod}: ${f.name}: ${LABEL[o.status]} ${o.ver} -> ${LABEL[f.status]} ${f.ver}`);
+  }
+  for (const o of old.values()) out.push(`  - ${o.mod}: ${o.name} (gone from the changelog)`);
+  return out;
+}
+
 function main() {
   const args = process.argv.slice(2);
   if (args.includes("--print")) {
@@ -89,12 +108,14 @@ function main() {
     return;
   }
   const features = collect();
+  const changes = diff(readFeatures(), features);
   fs.mkdirSync(DATA, { recursive: true });
   fs.writeFileSync(CACHE, JSON.stringify({ at: Math.floor(Date.now() / 1000), features }, null, 1) + "\n");
   const n = (s) => features.filter((f) => f.status === s).length;
   console.log(`Features: ${features.length} (${n("dev")} not released, ${n("beta")} in a Beta, ${n("released")} released)`);
+  console.log(changes.length ? "Changed since the last refresh:\n" + changes.join("\n") : "No changes since the last refresh.");
   buildTasks();
 }
 
-module.exports = { parseChangelog, nameOf, featuresOf, collect, refresh: main };
+module.exports = { parseChangelog, nameOf, featuresOf, collect, diff, refresh: main };
 if (require.main === module) main();
