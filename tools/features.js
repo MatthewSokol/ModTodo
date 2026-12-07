@@ -113,7 +113,7 @@ function main() {
   fs.mkdirSync(DATA, { recursive: true });
   fs.writeFileSync(CACHE, JSON.stringify({ at: Math.floor(Date.now() / 1000), features }, null, 1) + "\n");
   const n = (s) => features.filter((f) => f.status === s).length;
-  console.log(`Features: ${features.length} (${n("dev")} not released, ${n("beta")} in a Beta, ${n("released")} released)`);
+  console.log(`Features: ${features.length} (${n("dev")} not released, ${n("alpha")} alpha, ${n("beta")} in a Beta, ${n("released")} released)`);
   console.log(changes.length ? "Changed since the last refresh:\n" + changes.join("\n") : "No changes since the last refresh.");
   buildTasks();
 }
