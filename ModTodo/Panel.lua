@@ -17,7 +17,7 @@ local BUTTONS = {
     { key = "failed", label = "Failed", w = 58, note = "What went wrong?", tip = "It didn't work. Write what happened (Enter saves, Esc cancels)." },
     { key = "wrong", label = "Wrong scenario", w = 108, note = "What's wrong about the timing? (optional)", optional = true,
         tip = "This test doesn't fit who you're playing or where you are. Mod Todo saves what it saw, so the task's tags get fixed, and won't offer it here again." },
-    { key = "bad", label = "Bad time", w = 66, tip = "Not now. This test moves down a little and waits an hour, and nothing else pops up for 10 minutes." },
+    { key = "bad", label = "Bad time", w = 66, tip = "Not now. This test moves down a little and waits an hour, nothing else pops up for 10 minutes, and Mod Todo learns when you're usually busy (/mtd moments)." },
 }
 local DONE_TEXT = {
     did = "|cff55ff55Did it|r", passed = "|cff55ff55Passed|r", but = "|cff55ff55Passed|r|cffffcc00, but|r", failed = "|cffff5555Failed|r",

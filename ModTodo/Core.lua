@@ -95,7 +95,7 @@ end
 -- ---- slash commands ----
 -- Modules add subcommands: ns.commands.now = { help = "...", fn = function(rest) end }.
 ns.commands = {}
-local ORDER = { "now", "list", "status", "features", "priority", "settings", "log", "ping", "export", "test" }
+local ORDER = { "now", "list", "status", "features", "moments", "priority", "settings", "log", "ping", "export", "test" }
 
 local function Help()
     ns.Print("commands (/mtd or /modtodo):")

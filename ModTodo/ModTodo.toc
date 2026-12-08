@@ -15,5 +15,6 @@ Scheduler.lua
 Panel.lua
 Priority.lua
 Features.lua
+Moments.lua
 Settings.lua
 Tests.lua
