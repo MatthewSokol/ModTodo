@@ -225,3 +225,21 @@ ns.On("PLAYER_REGEN_DISABLED", function() if win and win:IsShown() then win:Hide
 ns.commands.features = { args = "[totals]", help = "your public mods' features and their release status", fn = function(rest)
     ns.ShowFeatures("manual", rest == "totals" and "totals" or "list")
 end }
+
+-- ---- staleness: how long a mod's unreleased features have waited ----
+-- Days since the oldest status change among its features that aren't released (not released, alpha or
+-- Beta): the longer they wait, the more its tests are lifted, a point a week, at most STALE_MAX. Your order
+-- still counts more (top mod 4), and Urgent beats it.
+local STALE_MAX, STALE_WEEK = 3, 7 * 86400
+function ns.StaleDays(addon)
+    local oldest
+    for _, f in ipairs(ns.Features()) do
+        if f.addon == addon and f.status ~= "released" and f.at and (not oldest or f.at < oldest) then oldest = f.at end
+    end
+    return oldest and math.max(0, math.floor((time() - oldest) / 86400)) or nil
+end
+function ns.StaleWeight(addon)
+    local d = ns.StaleDays(addon)
+    if not d then return 0 end
+    return math.min(STALE_MAX, d * 86400 / STALE_WEEK)
+end

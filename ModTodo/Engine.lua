@@ -154,8 +154,13 @@ function ns.SetUrgent(addon)
     p.urgent = (p.urgent ~= addon) and addon or nil
 end
 
--- How much a mod's place lifts its tests when picking a batch.
+-- How much a mod's place lifts its tests when picking a batch: your order (or Urgent), plus how long its
+-- unreleased features have waited (ns.StaleWeight, from the feature list).
+local OrderWeight
 function ns.AddonWeight(addon)
+    return OrderWeight(addon) + (ns.StaleWeight and ns.StaleWeight(addon) or 0)
+end
+OrderWeight = function(addon)
     local p = Prio()
     if addon and p.urgent == addon then return URGENT_WEIGHT end
     if not p.at or not addon then return 0 end
@@ -371,6 +376,11 @@ function ns.Pop(trigger, filter, opts)
     opts = opts or {}
     local ctx = ns.Snapshot(trigger)
     local bucket = ns.Bucket(ctx)
+    -- a moment where you've mostly said Bad time waits (popups you ask for, checks and light ones don't)
+    if not opts.noLearn and ns.BadMoment and ns.BadMoment(trigger, bucket) then
+        ns.Log("verbose", "not now: you're usually busy at " .. trigger .. " (" .. bucket .. ")")
+        return false
+    end
     local list = ns.Candidates(ctx, filter)
     if #list == 0 then return false end
     if opts.quickFirst then
@@ -403,6 +413,7 @@ function ns.PopupDone()
     ns.popup = nil
     ModTodoDB.openPopup = nil
     if p.noLearn then return end
+    if ns.LearnMoment then ns.LearnMoment(p) end
     local quick = (GetTime() - p.shownAt) < 120
     ns.Learn(p.bucket, #p.tasks, p.answered, quick)
 end

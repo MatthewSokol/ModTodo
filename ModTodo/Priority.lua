@@ -55,7 +55,11 @@ Layout = function()
         r:SetPoint("TOPLEFT", PAD, -34 - (i - 1) * ROW)
         r.num:SetText(i .. ".")
         local n = ns.OpenCount(addon)
-        r.name:SetText(ns.ModTitle(addon) .. (n > 0 and string.format("  |cff888888(%d test%s)|r", n, n == 1 and "" or "s") or ""))
+        local stale = ns.StaleDays and ns.StaleDays(addon)
+        local extra = {}
+        if n > 0 then extra[#extra + 1] = string.format("%d test%s", n, n == 1 and "" or "s") end
+        if stale then extra[#extra + 1] = string.format("waiting %d day%s", stale, stale == 1 and "" or "s") end
+        r.name:SetText(ns.ModTitle(addon) .. (#extra > 0 and ("  |cff888888(" .. table.concat(extra, ", ") .. ")|r") or ""))
         local urgent = p.urgent == addon
         r.urgent:SetText(urgent and "|cffff5555Urgent|r" or "Urgent")
         if r.up.SetEnabled then r.up:SetEnabled(i > 1); r.down:SetEnabled(i < #list) end
