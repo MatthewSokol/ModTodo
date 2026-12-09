@@ -10,10 +10,13 @@
 // at or after the feature's version -> released; else a Beta (a prerelease not named "(Alpha)") -> beta;
 // else an alpha (a prerelease named "(Alpha)") -> alpha; else (Unreleased, a candidate) -> dev. Date: the first such release's publish date, or for dev
 // the day the line went into the changelog (git blame).
+// In development: an open pull request from a feature/ branch (fix/, chore/ and ci/ ones aren't new features),
+// dated by when it opened. Backlog: BACKLOG.md items not done yet ("- [ ] ..." or a numbered "- 3.1 ..." line,
+// under any section but Done), dated by when the line was added; kept apart from the features.
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { DATA, FEATURES: CACHE, readFeatures, myMods, buildTasks } = require("./store.js");
+const { DATA, FEATURES: CACHE, readFeatures, readBacklog, myMods, buildTasks } = require("./store.js");
 const { releases, isAlpha } = require("./ready.js");
 
 const cmp = (a, b) => String(a).replace(/^v/, "").localeCompare(String(b).replace(/^v/, ""), undefined, { numeric: true });
@@ -76,16 +79,61 @@ function featuresOf(mod, rels = releases(mod.dir), now = Math.floor(Date.now() /
   });
 }
 
+const short = (t) => {
+  const n = String(t).replace(/\s+/g, " ").trim();
+  return n.length > 60 ? n.slice(0, 60).replace(/[\s,/]+\S*$/, "") + "..." : n;
+};
+
+// Open pull requests ([] without gh). MODTODO_GH_PRS='{"<repo dir name>":[{title,headRefName,createdAt}]}' stands in.
+function openPRs(dir) {
+  try {
+    return process.env.MODTODO_GH_PRS ? JSON.parse(process.env.MODTODO_GH_PRS)[path.basename(dir)] || []
+      : JSON.parse(execFileSync("gh", ["pr", "list", "--state", "open", "--limit", "100", "--json", "title,headRefName,createdAt"],
+        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }));
+  } catch { return []; }
+}
+function inDevOf(mod, prs = openPRs(mod.dir)) {
+  return prs.filter((p) => /^feature\//.test(p.headRefName || "")).map((p) => ({ addon: mod.addon, mod: mod.title,
+    name: short(p.title), text: p.title + " (" + p.headRefName + ")", ver: "open PR", status: "indev", at: Math.floor(Date.parse(p.createdAt) / 1000) }));
+}
+
+function parseBacklog(text) {
+  const out = [];
+  let section = "", cur = null;
+  text.split(/\r?\n/).forEach((l, i) => {
+    const h = /^##+ (.+)/.exec(l);
+    if (h) { section = h[1].trim(); cur = null; return; }
+    const item = /^[-*] (?:\[ \] (.*)|(\d+(?:\.\d+)*[a-z]? .*))$/.exec(l);
+    if (item && !/^done\b/i.test(section)) {
+      const t = (item[1] || item[2]).replace(/^\d+(?:\.\d+)*[a-z]?\s+/, "");
+      out.push(cur = { section: section.split(/ \(/)[0].slice(0, 14), line: i + 1, text: t });
+    } else if (cur && /^\s+\S/.test(l)) cur.text += " " + l.trim();
+    else cur = null;
+  });
+  return out;
+}
+function backlogOf(mod, now = Math.floor(Date.now() / 1000)) {
+  const file = path.join(mod.dir, "BACKLOG.md");
+  if (!fs.existsSync(file)) return [];
+  const when = blame(mod.dir, "BACKLOG.md");
+  return parseBacklog(fs.readFileSync(file, "utf8")).map((b) => ({ addon: mod.addon, mod: mod.title, name: nameOf(b.text),
+    text: b.text.replace(/\s+/g, " ").slice(0, 400), ver: b.section, status: "backlog", at: when[b.line] || now }));
+}
+
 const isPublic = (mod) => /^## X-Curse-Project-ID:\s*\d+/m.test(fs.readFileSync(path.join(mod.dir, mod.addon, mod.addon + ".toc"), "utf8"));
 
 // Every public mod's features, oldest status first.
+const byDate = (a, b) => a.at - b.at || a.mod.localeCompare(b.mod);
 function collect(mods = myMods()) {
-  return mods.filter(isPublic).flatMap((m) => featuresOf(m)).sort((a, b) => a.at - b.at || a.mod.localeCompare(b.mod));
+  return mods.filter(isPublic).flatMap((m) => [...featuresOf(m), ...inDevOf(m)]).sort(byDate);
+}
+function collectBacklog(mods = myMods()) {
+  return mods.filter(isPublic).flatMap((m) => backlogOf(m)).sort(byDate);
 }
 
 // What changed between two lists: new features, status (or version) changes, and ones gone from a changelog.
 // A new feature whose name had to be cut short has no bold lead in its changelog line: worth a look.
-const LABEL = { dev: "not released", alpha: "alpha", beta: "Beta", released: "released" };
+const LABEL = { backlog: "backlog", indev: "in development", dev: "not released", alpha: "alpha", beta: "Beta", released: "released" };
 function diff(before, after) {
   const key = (f) => f.addon + "|" + f.name;
   const old = new Map(before.map((f) => [key(f), f]));
@@ -96,7 +144,7 @@ function diff(before, after) {
     if (!o) out.push(`  + ${f.mod}: ${f.name} (${LABEL[f.status]}, ${f.ver})` + (f.name.endsWith("...") ? "  check: no bold name in the changelog line" : ""));
     else if (o.status !== f.status || o.ver !== f.ver) out.push(`  ~ ${f.mod}: ${f.name}: ${LABEL[o.status]} ${o.ver} -> ${LABEL[f.status]} ${f.ver}`);
   }
-  for (const o of old.values()) out.push(`  - ${o.mod}: ${o.name} (gone from the changelog)`);
+  for (const o of old.values()) out.push(`  - ${o.mod}: ${o.name} (${o.status === "backlog" ? "done or gone from the backlog" : o.status === "indev" ? "PR closed or merged" : "gone from the changelog"})`);
   return out;
 }
 
@@ -108,15 +156,15 @@ function main() {
     for (const f of list) console.log(`${new Date(f.at * 1000).toISOString().slice(0, 10)}  ${f.status.padEnd(8)} ${f.mod.padEnd(28)} ${f.name}`);
     return;
   }
-  const features = collect();
-  const changes = diff(readFeatures(), features);
+  const features = collect(), backlog = collectBacklog();
+  const changes = diff([...readBacklog(), ...readFeatures()], [...backlog, ...features]);
   fs.mkdirSync(DATA, { recursive: true });
-  fs.writeFileSync(CACHE, JSON.stringify({ at: Math.floor(Date.now() / 1000), features }, null, 1) + "\n");
+  fs.writeFileSync(CACHE, JSON.stringify({ at: Math.floor(Date.now() / 1000), features, backlog }, null, 1) + "\n");
   const n = (s) => features.filter((f) => f.status === s).length;
-  console.log(`Features: ${features.length} (${n("dev")} not released, ${n("alpha")} alpha, ${n("beta")} in a Beta, ${n("released")} released)`);
+  console.log(`Backlog: ${backlog.length} items. Features: ${features.length} (${n("indev")} in development, ${n("dev")} not released, ${n("alpha")} alpha, ${n("beta")} in a Beta, ${n("released")} released)`);
   console.log(changes.length ? "Changed since the last refresh:\n" + changes.join("\n") : "No changes since the last refresh.");
   buildTasks();
 }
 
-module.exports = { parseChangelog, nameOf, featuresOf, collect, diff, refresh: main };
+module.exports = { parseChangelog, parseBacklog, nameOf, featuresOf, inDevOf, backlogOf, collect, collectBacklog, diff, refresh: main };
 if (require.main === module) main();

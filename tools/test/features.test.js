@@ -81,3 +81,15 @@ test("an alpha (a prerelease named (Alpha)) gets its own status", () => {
     assert.deepStrictEqual([got[0].status, new Date(got[0].at * 1000).toISOString().slice(0, 10)], ["alpha", "2026-11-30"]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("backlog: unticked and numbered items, any section but Done, with wrapped lines; open feature/ PRs are in development", () => {
+  const { parseBacklog, inDevOf } = require("../features.js");
+  const items = parseBacklog(["# Backlog", "## Next", "- [ ] **AH tab:** a tab", "  in the AH.", "- [x] **Old:** done",
+    "## Later (not needed yet)", "- 3.1 Location tiers", "## Done", "- [ ] **Stray:** left in Done"].join("\n"));
+  assert.deepStrictEqual(items.map((i) => [i.section, i.text]), [["Next", "**AH tab:** a tab in the AH."], ["Later", "Location tiers"]]);
+  const dev = inDevOf({ addon: "A", title: "Addon" }, [
+    { title: "Ledger tab", headRefName: "feature/ledger", createdAt: "2026-12-03T10:00:00Z" },
+    { title: "Fix a crash", headRefName: "fix/crash", createdAt: "2026-12-04T10:00:00Z" },
+    { title: "CI tweak", headRefName: "chore/ci", createdAt: "2026-12-04T10:00:00Z" }]);
+  assert.deepStrictEqual(dev.map((d) => [d.name, d.status]), [["Ledger tab", "indev"]]);
+});
