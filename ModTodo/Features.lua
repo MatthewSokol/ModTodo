@@ -1,21 +1,29 @@
 -- Your public mods' features and where each stands, at every character login (once things settle, at a
--- quiet moment) and with /mtd features. Features tab: oldest status first, not released in red, alpha in
--- orange, Beta in yellow, released in green and hidden unless "Show released". Each row has a soft tint
--- and a bar of its colour, with the status written in it. Totals tab: counts per mod and overall.
--- The list comes from tools/features.js, through Tasks.lua.
+-- quiet moment) and with /mtd features. Tabs along the bottom edge:
+--   Features: in development (open feature/ PRs) in blue, not released in red, alpha in orange, Beta in
+--     yellow, released in green and hidden unless "Show released". Oldest status first.
+--   Backlog: each mod's BACKLOG.md items not done yet, waited longest first.
+--   Totals: counts per mod and stage, and overall.
+-- Each row has a soft tint and a bar of its colour. Click a column header to sort by it, again to reverse.
+-- The lists come from tools/features.js, through Tasks.lua.
 local _, ns = ...
 
-local W, H, ROW, PAD, TOP = 780, 480, 22, 12, 88
-local BG = { dev = { 1, 0.6, 0.6 }, alpha = { 1, 0.75, 0.5 }, beta = { 1, 0.9, 0.5 }, released = { 0.6, 0.9, 0.6 } }
-local LABEL = { dev = "Not released", alpha = "Alpha", beta = "Beta", released = "Released" }
+local W, H, ROW, PAD, TOP = 780, 480, 22, 12, 68
+local BG = { backlog = { 0.72, 0.72, 0.76 }, indev = { 0.55, 0.75, 1 }, dev = { 1, 0.6, 0.6 }, alpha = { 1, 0.75, 0.5 },
+    beta = { 1, 0.9, 0.5 }, released = { 0.6, 0.9, 0.6 } }
+local LABEL = { backlog = "Backlog", indev = "In development", dev = "Not released", alpha = "Alpha", beta = "Beta", released = "Released" }
 -- { header, width, sort key }. Click a header to sort by it; click it again to reverse.
-local LIST_COLS = { { "Mod", 200, "mod" }, { "Feature", 340, "name" }, { "Status", 100, "status" }, { "Since", 90, "at" } }
-local TOTAL_COLS = { { "Mod", 230, "mod" }, { "Features", 70, "total" }, { "Not released", 95, "dev" }, { "Alpha", 55, "alpha" },
-    { "Beta", 55, "beta" }, { "Released", 75, "released" }, { "Last change", 140, "last" } }
-local STATUS_RANK = { dev = 1, alpha = 2, beta = 3, released = 4 } -- Status sorts by how far along it is
+local LIST_COLS = { { "Mod", 200, "mod" }, { "Feature", 330, "name" }, { "Status", 110, "status" }, { "Since", 90, "at" } }
+local BACKLOG_COLS = { { "Mod", 200, "mod" }, { "Item", 360, "name" }, { "List", 80, "ver" }, { "Waiting", 90, "at" } }
+local TOTAL_COLS = { { "Mod", 160, "mod" }, { "Backlog", 62, "backlog" }, { "In dev", 56, "indev" }, { "Not released", 84, "dev" },
+    { "Alpha", 50, "alpha" }, { "Beta", 48, "beta" }, { "Released", 70, "released" }, { "Features", 64, "total" }, { "Last change", 100, "last" } }
+local STAGES = { "backlog", "indev", "dev", "alpha", "beta", "released" }
+local STATUS_RANK = { backlog = 0, indev = 1, dev = 2, alpha = 3, beta = 4, released = 5 } -- how far along it is
+local TABS = { { "list", "Features" }, { "backlog", "Backlog" }, { "totals", "Totals" } }
 local win
 local tab, showReleased = "list", false
-local sorting = { list = { key = "at", desc = false }, totals = { key = "last", desc = false } } -- the date, oldest first
+-- each tab's sort: the date, oldest first (on Backlog, waited longest first)
+local sorting = { list = { key = "at", desc = false }, backlog = { key = "at", desc = false }, totals = { key = "last", desc = false } }
 
 -- Sort rows by one field, ascending or descending; ties go by date, then mod, then name.
 function ns.SortRows(list, key, desc)
@@ -38,8 +46,14 @@ function ns.SortRows(list, key, desc)
 end
 
 function ns.Features() return (ModTodoTasks and ModTodoTasks.features) or {} end
+function ns.Backlog() return (ModTodoTasks and ModTodoTasks.backlog) or {} end
 function ns.FeaturesShown() return win ~= nil and win:IsShown() end
 local function Day(t) return (t and t > 0) and date("%Y-%m-%d", t) or "-" end
+local function Waited(t)
+    if not t or t <= 0 then return "-" end
+    local d = math.max(0, math.floor((time() - t) / 86400))
+    return d .. (d == 1 and " day" or " days")
+end
 
 -- The list's rows, oldest status first unless another column is asked; released ones only when asked.
 function ns.FeatureRows(withReleased, key, desc)
@@ -50,27 +64,46 @@ function ns.FeatureRows(withReleased, key, desc)
     return ns.SortRows(out, key or "at", desc)
 end
 
--- Per mod: counts and its last status change (least recent first). Overall: the sums, and the oldest,
--- median and newest of the mods' last changes.
+function ns.BacklogRows(key, desc)
+    local out = {}
+    for _, b in ipairs(ns.Backlog()) do out[#out + 1] = b end
+    return ns.SortRows(out, key or "at", desc)
+end
+
+-- Per mod: counts per stage, its features (in development onward), and its last status change (least
+-- recent first; backlog items aren't status changes). Overall: the sums, and the oldest, median and newest
+-- of the mods' last changes.
 function ns.FeatureTotals()
     local by, mods = {}, {}
-    local all = { mod = "Total", total = 0, dev = 0, alpha = 0, beta = 0, released = 0 }
-    for _, f in ipairs(ns.Features()) do
+    local all = { mod = "Total", total = 0 }
+    for _, s in ipairs(STAGES) do all[s] = 0 end
+    local function Mod(f)
         local m = by[f.addon]
         if not m then
-            m = { addon = f.addon, mod = f.mod or f.addon, total = 0, dev = 0, alpha = 0, beta = 0, released = 0, last = 0 }
+            m = { addon = f.addon, mod = f.mod or f.addon, total = 0, last = 0 }
+            for _, s in ipairs(STAGES) do m[s] = 0 end
             by[f.addon] = m; mods[#mods + 1] = m
         end
+        return m
+    end
+    for _, f in ipairs(ns.Features()) do
+        local m = Mod(f)
         m.total, all.total = m.total + 1, all.total + 1
         if m[f.status] then m[f.status], all[f.status] = m[f.status] + 1, all[f.status] + 1 end
         if (f.at or 0) > m.last then m.last = f.at end
     end
+    for _, b in ipairs(ns.Backlog()) do
+        local m = Mod(b)
+        m.backlog, all.backlog = m.backlog + 1, all.backlog + 1
+    end
     table.sort(mods, function(a, b) if a.last ~= b.last then return a.last < b.last end return a.mod < b.mod end)
-    local n = #mods
+    local lasts = {}
+    for _, m in ipairs(mods) do if m.last > 0 then lasts[#lasts + 1] = m.last end end
+    local n = #lasts
     if n > 0 then
         local mid = math.floor((n + 1) / 2)
-        all.oldest, all.newest = mods[1].last, mods[n].last
-        all.median = n % 2 == 1 and mods[mid].last or math.floor((mods[mid].last + mods[mid + 1].last) / 2)
+        all.oldest, all.newest = lasts[1], lasts[n]
+        all.median = n % 2 == 1 and lasts[mid] or math.floor((lasts[mid] + lasts[mid + 1]) / 2)
     end
     return mods, all
 end
@@ -108,11 +141,23 @@ end
 local function Fill(view, list, paint)
     for i, item in ipairs(list) do
         local r = Row(view, i)
-        paint(r, item)
+        paint(r, item, i)
         r:Show()
     end
     for i = #list + 1, #view.rows do view.rows[i]:Hide() end
     view.content:SetHeight(math.max(1, #list) * ROW)
+end
+
+-- A coloured row: soft tint (a little stronger every other row), a bar, and the stage's colour on one cell.
+local GREY, WHITE = { 0.72, 0.74, 0.78 }, { 0.95, 0.95, 0.95 }
+local function Paint(r, i, stage, values, colored)
+    local c = BG[stage] or BG.dev
+    r.bg:SetColorTexture(c[1], c[2], c[3], i % 2 == 0 and 0.13 or 0.09)
+    r.bar:SetColorTexture(c[1], c[2], c[3], 1); r.bar:Show()
+    for k, fs in ipairs(r.cells) do
+        local col = k == colored and c or (k == 2 and WHITE or GREY)
+        fs:SetText(values[k]); fs:SetTextColor(col[1], col[2], col[3])
+    end
 end
 
 local Layout
@@ -155,28 +200,42 @@ end
 
 local function Show(v, on) v.header:SetShown(on); v.scroll:SetShown(on) end
 
+local HINTS = {
+    list = "Oldest status first; click a column to sort. Hover a row for the whole line. /mtd features opens this.",
+    backlog = "Each mod's BACKLOG.md items not done yet, waited longest first. Hover a row for the whole item.",
+    totals = "Features count in development onward; backlog items are counted apart.",
+}
+
+local function RefreshTabs()
+    for _, t in ipairs(win.tabs) do
+        local selected = t.which == tab
+        if t.plain then t:SetEnabled(not selected) else pcall(selected and PanelTemplates_SelectTab or PanelTemplates_DeselectTab, t) end
+    end
+end
+
 Layout = function()
-    local isList = tab == "list"
-    Show(win.list, isList); Show(win.totals, not isList)
-    win.released:SetShown(isList)
-    win.tabList:SetText(isList and "|cffffffffFeatures|r" or "Features")
-    win.tabTotals:SetText(isList and "Totals" or "|cffffffffTotals|r")
-    if isList then
+    Show(win.list, tab == "list"); Show(win.backlog, tab == "backlog"); Show(win.totals, tab == "totals")
+    win.released:SetShown(tab == "list")
+    win.hint:SetText(HINTS[tab])
+    RefreshTabs()
+    if tab == "list" then
         Headers(win.list, "list")
         local list = ns.FeatureRows(showReleased, sorting.list.key, sorting.list.desc)
-        local n = 0
-        Fill(win.list, list, function(r, f)
-            local c = BG[f.status] or BG.dev
-            n = n + 1
-            r.bg:SetColorTexture(c[1], c[2], c[3], n % 2 == 0 and 0.13 or 0.09) -- a soft tint, a little stronger every other row
-            r.bar:SetColorTexture(c[1], c[2], c[3], 1); r.bar:Show()
-            local v = { f.mod or f.addon, f.name, LABEL[f.status] or f.status, Day(f.at) }
-            local colors = { { 0.72, 0.74, 0.78 }, { 0.95, 0.95, 0.95 }, c, { 0.72, 0.74, 0.78 } }
-            for i, fs in ipairs(r.cells) do fs:SetText(v[i]); fs:SetTextColor(colors[i][1], colors[i][2], colors[i][3]) end
+        Fill(win.list, list, function(r, f, i)
+            Paint(r, i, f.status, { f.mod or f.addon, f.name, LABEL[f.status] or f.status, Day(f.at) }, 3)
             r.tip = (f.name or "") .. " (" .. (f.ver or "?") .. ")\n" .. (f.text or "")
         end)
         win.empty:SetShown(#list == 0)
         win.empty:SetText(#ns.Features() == 0 and "No features yet: run tools/features.js." or "Everything is released.")
+    elseif tab == "backlog" then
+        Headers(win.backlog, "backlog")
+        local list = ns.BacklogRows(sorting.backlog.key, sorting.backlog.desc)
+        Fill(win.backlog, list, function(r, b, i)
+            Paint(r, i, "backlog", { b.mod or b.addon, b.name, b.ver or "", Waited(b.at) }, 3)
+            r.tip = (b.name or "") .. " (" .. (b.ver or "backlog") .. ", added " .. Day(b.at) .. ")\n" .. (b.text or "")
+        end)
+        win.empty:SetShown(#list == 0)
+        win.empty:SetText("Nothing waiting in your mods' backlogs.")
     else
         Headers(win.totals, "totals")
         local mods, all = ns.FeatureTotals()
@@ -185,34 +244,54 @@ Layout = function()
         ns.SortRows(list, sorting.totals.key, sorting.totals.desc) -- the mods only: the summary rows stay below
         -- the total, then the newest, median and oldest of the mods' last changes, each on its own row
         list[#list + 1] = all
-        if #mods > 0 then
+        if all.newest then
             list[#list + 1] = { mod = "Newest last change", last = all.newest, summary = true }
             list[#list + 1] = { mod = "Median last change", last = all.median, summary = true }
             list[#list + 1] = { mod = "Oldest last change", last = all.oldest, summary = true }
         end
-        local n = 0
-        Fill(win.totals, list, function(r, m)
-            n = n + 1
-            local v = m.summary and { m.mod, "", "", "", "", "", Day(m.last) }
-                or { m.mod, m.total, m.dev, m.alpha, m.beta, m.released, m == all and "" or Day(m.last) }
-            r.bg:SetColorTexture(1, 1, 1, (m == all or m.summary) and 0.1 or (n % 2 == 0 and 0.06 or 0.03))
-            r.bar:Hide()
+        Fill(win.totals, list, function(r, m, i)
+            local v
+            if m.summary then v = { m.mod, "", "", "", "", "", "", "", Day(m.last) }
+            else v = { m.mod, m.backlog, m.indev, m.dev, m.alpha, m.beta, m.released, m.total, m == all and "" or Day(m.last) } end
             local gold = m == all or m.summary
-            for i, fs in ipairs(r.cells) do
-                fs:SetText(tostring(v[i]))
+            r.bg:SetColorTexture(1, 1, 1, gold and 0.1 or (i % 2 == 0 and 0.06 or 0.03))
+            r.bar:Hide()
+            for k, fs in ipairs(r.cells) do
+                fs:SetText(tostring(v[k]))
                 if gold then fs:SetTextColor(1, 0.82, 0) else fs:SetTextColor(0.92, 0.92, 0.92) end
             end
             r.tip = m.summary and "Across your mods: each mod's last status change, and this one of them." or nil
         end)
         win.empty:SetShown(#mods == 0)
+        win.empty:SetText("No features yet: run tools/features.js.")
     end
 end
 
-local function TabButton(text, x, which)
-    local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    b:SetSize(90, 22); b:SetPoint("TOPLEFT", x, -34); b:SetText(text)
-    b:SetScript("OnClick", function() tab = which; Layout() end)
-    return b
+-- Real tabs hanging off the bottom edge, like the character window's; plain buttons if this client lacks
+-- the tab template.
+local function Tabs()
+    win.tabs = {}
+    local useTabs = PanelTemplates_TabResize and PanelTemplates_SelectTab and PanelTemplates_DeselectTab
+    for i, t in ipairs(TABS) do
+        local name, b = "ModTodoFeaturesTab" .. i, nil
+        if useTabs then
+            b = CreateFrame("Button", name, win, "PanelTabButtonTemplate")
+            if not (b.Text or _G[name .. "Text"]) then useTabs = false; b:Hide(); b = nil end
+        end
+        if b then
+            b:SetText(t[2])
+            pcall(PanelTemplates_TabResize, b, 0)
+            if i == 1 then b:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 8, 2)
+            else b:SetPoint("TOPLEFT", win.tabs[i - 1], "TOPRIGHT", b.LeftActive and 3 or -15, 0) end
+        else
+            b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+            b:SetSize(90, 22); b:SetText(t[2]); b.plain = true
+            b:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 8 + (i - 1) * 94, -2)
+        end
+        b.which = t[1]
+        b:SetScript("OnClick", function() tab = t[1]; Layout() end)
+        win.tabs[i] = b
+    end
 end
 
 local function Build()
@@ -231,28 +310,27 @@ local function Build()
     tinsert(UISpecialFrames, "ModTodoFeatures") -- Esc closes it
     local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", PAD, -12)
-    title:SetText("Your mods' features: what's not released yet")
+    title:SetText("Your mods' features: what's waiting")
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
-    win.tabList = TabButton("Features", PAD, "list")
-    win.tabTotals = TabButton("Totals", PAD + 94, "totals")
     local cb = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
-    cb:SetSize(22, 22); cb:SetPoint("TOPRIGHT", -150, -34)
+    cb:SetSize(22, 22); cb:SetPoint("TOPRIGHT", -150, -8)
     if cb.Text then cb.Text:SetText("") end
     local cbText = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cbText:SetPoint("LEFT", cb, "RIGHT", 2, 0); cbText:SetText("Show released")
     cb:SetScript("OnClick", function(self) showReleased = self:GetChecked() and true or false; Layout() end)
     win.released = cb
     win.list = View("ModTodoFeaturesList", LIST_COLS, "list")
+    win.backlog = View("ModTodoFeaturesBacklog", BACKLOG_COLS, "backlog")
     win.totals = View("ModTodoFeaturesTotals", TOTAL_COLS, "totals")
     win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     win.empty:SetPoint("TOPLEFT", PAD + 6, -TOP - 6)
-    local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMLEFT", PAD, 16)
-    hint:SetText("Oldest status first; click a column to sort by it. Hover a row for the whole changelog line. /mtd features opens this.")
+    win.hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    win.hint:SetPoint("BOTTOMLEFT", PAD, 16)
     local done = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     done:SetSize(80, 22); done:SetPoint("BOTTOMRIGHT", -PAD, 10); done:SetText("Done")
     done:SetScript("OnClick", function() win:Hide() end)
+    Tabs()
     -- the login tests wait while this is open, and still come once it closes
     win:SetScript("OnHide", function() if ns.loginAt then ns.loginAt = math.max(ns.loginAt, GetTime() + 5) end end)
 end
@@ -271,19 +349,21 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
 end)
 ns.On("PLAYER_REGEN_DISABLED", function() if win and win:IsShown() then win:Hide() end end) -- never in combat
 
-ns.commands.features = { args = "[totals]", help = "your public mods' features and their release status", fn = function(rest)
-    ns.ShowFeatures("manual", rest == "totals" and "totals" or "list")
+ns.commands.features = { args = "[backlog||totals]", help = "your public mods' features, backlog and release status", fn = function(rest)
+    ns.ShowFeatures("manual", (rest == "totals" or rest == "backlog") and rest or "list")
 end }
 
 -- ---- staleness: how long a mod's unreleased features have waited ----
--- Days since the oldest status change among its features that aren't released (not released, alpha or
--- Beta): the longer they wait, the more its tests are lifted, a point a week, at most STALE_MAX. Your order
--- still counts more (top mod 4), and Urgent beats it.
+-- Days since the oldest status change among its built features that aren't released (not released, alpha
+-- or Beta; work in development and backlog items have nothing to test yet): the longer they wait, the more
+-- its tests are lifted, a point a week, at most STALE_MAX. Your order still counts more (top mod 4), and
+-- Urgent beats it.
 local STALE_MAX, STALE_WEEK = 3, 7 * 86400
+local WAITING = { dev = true, alpha = true, beta = true }
 function ns.StaleDays(addon)
     local oldest
     for _, f in ipairs(ns.Features()) do
-        if f.addon == addon and f.status ~= "released" and f.at and (not oldest or f.at < oldest) then oldest = f.at end
+        if f.addon == addon and WAITING[f.status] and f.at and (not oldest or f.at < oldest) then oldest = f.at end
     end
     return oldest and math.max(0, math.floor((time() - oldest) / 86400)) or nil
 end
@@ -293,8 +373,9 @@ function ns.StaleWeight(addon)
     return math.min(STALE_MAX, d * 86400 / STALE_WEEK)
 end
 
--- for the tests: the header buttons, and the sort of each tab
-function ns.FeaturesHeads() return { list = win and win.list.heads, totals = win and win.totals.heads } end
+-- for the tests: the header buttons, the tabs, and the sort of each tab
+function ns.FeaturesHeads() return { list = win and win.list.heads, backlog = win and win.backlog.heads, totals = win and win.totals.heads } end
+function ns.FeaturesTabs() return win and win.tabs end
 function ns.FeaturesSorting()
     return string.format("%s %s / %s %s", sorting.list.key, sorting.list.desc and "desc" or "asc",
         sorting.totals.key, sorting.totals.desc and "desc" or "asc")

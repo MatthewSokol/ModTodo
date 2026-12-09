@@ -77,7 +77,31 @@ test("any column sorts both ways; Since (oldest first) is the default", () => {
   // clicking headers: Feature, then Feature again (reversed); the Totals tab keeps its own order
   g.lua(`NS.ShowFeatures("manual", "list"); local h = NS.FeaturesHeads()
     h.list[2].scripts.OnClick(); h.list[2].scripts.OnClick()
-    NS.ShowFeatures("manual", "totals"); h.totals[2].scripts.OnClick()`);
+    NS.ShowFeatures("manual", "totals"); h.totals[8].scripts.OnClick()`);
   assert.strictEqual(g.lua(`return NS.FeaturesSorting()`), "name desc / total asc");
   assert.strictEqual(g.lua(`local mods = NS.FeatureTotals(); NS.SortRows(mods, "total", true); return mods[1].addon`), "A");
+});
+
+test("in development is a stage of the list; the backlog has its own tab, waited longest first; Totals counts both", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, features = {
+    { addon = "A", mod = "Mod A", name = "Building", status = "indev", at = 400 },
+    { addon = "A", mod = "Mod A", name = "Merged", status = "dev", at = 300 },
+  }, backlog = {
+    { addon = "A", mod = "Mod A", name = "Idea", ver = "Later", status = "backlog", at = 50 },
+    { addon = "E", mod = "Mod E", name = "Older idea", ver = "Next", status = "backlog", at = 20 },
+  }, tasks = {} }` });
+  g.lua(`function names(rows) local t = {} for _, f in ipairs(rows) do t[#t+1] = f.name end return table.concat(t, ",") end`);
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(false, "status"))`), "Building,Merged", "in development comes before not released");
+  assert.strictEqual(g.lua(`return names(NS.BacklogRows())`), "Older idea,Idea");
+  assert.strictEqual(g.lua(`local mods, all = NS.FeatureTotals()
+    local t = {} for _, m in ipairs(mods) do t[#t+1] = m.addon .. ":" .. m.backlog .. "/" .. m.indev .. "/" .. m.dev .. "/" .. m.total end
+    return table.concat(t, " ") .. " | " .. all.backlog .. "/" .. all.indev .. "/" .. all.total .. " " .. all.oldest .. "," .. all.newest`),
+  "E:1/0/0/0 A:1/1/1/2 | 2/1/2 400,400", "a mod with only backlog has no last change and stays out of newest/median/oldest");
+  assert.strictEqual(g.lua(`return tostring(NS.StaleDays("A") ~= nil) .. " " .. tostring(NS.StaleDays("E"))`), "true nil",
+    "only built, unreleased features count toward staleness");
+  // three tabs along the bottom; clicking Backlog switches to it
+  g.lua(`NS.ShowFeatures("manual", "list"); local tabs = NS.FeaturesTabs(); tabs[2].scripts.OnClick()`);
+  assert.strictEqual(g.lua(`local t = NS.FeaturesTabs(); return #t .. " " .. t[1].which .. "," .. t[2].which .. "," .. t[3].which`), "3 list,backlog,totals");
+  assert.strictEqual(g.lua(`return tostring(_G.ModTodoFeaturesBacklog.shown)`), "true");
+  assert.strictEqual(g.lua(`return tostring(_G.ModTodoFeaturesList.shown)`), "false");
 });
