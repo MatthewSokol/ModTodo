@@ -8,26 +8,46 @@ local _, ns = ...
 local W, H, ROW, PAD, TOP = 780, 480, 22, 12, 88
 local BG = { dev = { 1, 0.6, 0.6 }, alpha = { 1, 0.75, 0.5 }, beta = { 1, 0.9, 0.5 }, released = { 0.6, 0.9, 0.6 } }
 local LABEL = { dev = "Not released", alpha = "Alpha", beta = "Beta", released = "Released" }
-local LIST_COLS = { { "Mod", 200 }, { "Feature", 340 }, { "Status", 100 }, { "Since", 90 } }
-local TOTAL_COLS = { { "Mod", 230 }, { "Features", 70 }, { "Not released", 95 }, { "Alpha", 55 }, { "Beta", 55 }, { "Released", 75 }, { "Last change", 140 } }
+-- { header, width, sort key }. Click a header to sort by it; click it again to reverse.
+local LIST_COLS = { { "Mod", 200, "mod" }, { "Feature", 340, "name" }, { "Status", 100, "status" }, { "Since", 90, "at" } }
+local TOTAL_COLS = { { "Mod", 230, "mod" }, { "Features", 70, "total" }, { "Not released", 95, "dev" }, { "Alpha", 55, "alpha" },
+    { "Beta", 55, "beta" }, { "Released", 75, "released" }, { "Last change", 140, "last" } }
+local STATUS_RANK = { dev = 1, alpha = 2, beta = 3, released = 4 } -- Status sorts by how far along it is
 local win
 local tab, showReleased = "list", false
+local sorting = { list = { key = "at", desc = false }, totals = { key = "last", desc = false } } -- the date, oldest first
+
+-- Sort rows by one field, ascending or descending; ties go by date, then mod, then name.
+function ns.SortRows(list, key, desc)
+    local function val(x, k)
+        local v = x[k]
+        if k == "status" then return STATUS_RANK[v] or 0 end
+        if type(v) == "string" then return v:lower() end
+        return v or 0
+    end
+    table.sort(list, function(a, b)
+        local va, vb = val(a, key), val(b, key)
+        if va ~= vb then if desc then return va > vb end return va < vb end
+        for _, k in ipairs({ "at", "last", "mod", "name" }) do
+            local ta, tb = val(a, k), val(b, k)
+            if ta ~= tb then return ta < tb end
+        end
+        return false
+    end)
+    return list
+end
 
 function ns.Features() return (ModTodoTasks and ModTodoTasks.features) or {} end
 function ns.FeaturesShown() return win ~= nil and win:IsShown() end
 local function Day(t) return (t and t > 0) and date("%Y-%m-%d", t) or "-" end
 
--- The list's rows: oldest status first; released ones only when asked.
-function ns.FeatureRows(withReleased)
+-- The list's rows, oldest status first unless another column is asked; released ones only when asked.
+function ns.FeatureRows(withReleased, key, desc)
     local out = {}
     for _, f in ipairs(ns.Features()) do
         if withReleased or f.status ~= "released" then out[#out + 1] = f end
     end
-    table.sort(out, function(a, b)
-        if (a.at or 0) ~= (b.at or 0) then return (a.at or 0) < (b.at or 0) end
-        return (a.mod or "") < (b.mod or "")
-    end)
-    return out
+    return ns.SortRows(out, key or "at", desc)
 end
 
 -- Per mod: counts and its last status change (least recent first). Overall: the sums, and the oldest,
@@ -96,10 +116,36 @@ local function Fill(view, list, paint)
 end
 
 local Layout
-local function View(name, cols)
-    local v = { rows = {}, cols = cols }
+local UP, DOWN = " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up:14|t", " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14|t"
+local function Headers(v, which)
+    local s = sorting[which]
+    for i, b in ipairs(v.heads) do
+        local c = v.cols[i]
+        b.label:SetText(c[1] .. (c[3] == s.key and (s.desc and DOWN or UP) or ""))
+    end
+end
+
+local function View(name, cols, which)
+    local v = { rows = {}, cols = cols, heads = {} }
     v.header = CreateFrame("Frame", nil, win); v.header:SetSize(W - 2 * PAD, ROW); v.header:SetPoint("TOPLEFT", PAD, -TOP + ROW + 2)
-    for i, fs in ipairs(Cells(v.header, cols, 0, "GameFontNormal")) do fs:SetText(cols[i][1]) end
+    local x = 6
+    for i, c in ipairs(cols) do
+        local b = CreateFrame("Button", nil, v.header)
+        b:SetSize(c[2] - 2, ROW); b:SetPoint("LEFT", x, 0)
+        b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        b.label:SetPoint("LEFT", 6, 0); b.label:SetWidth(c[2] - 10); b.label:SetJustifyH("LEFT"); b.label:SetWordWrap(false)
+        b:SetScript("OnClick", function()
+            local s = sorting[which]
+            if s.key == c[3] then s.desc = not s.desc else s.key, s.desc = c[3], false end
+            Layout()
+        end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Sort by " .. c[1] .. "; click again to reverse.", 1, 1, 1, 1, true); GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        v.heads[i], x = b, x + c[2]
+    end
     v.scroll = CreateFrame("ScrollFrame", name, win, "UIPanelScrollFrameTemplate")
     v.scroll:SetPoint("TOPLEFT", PAD, -TOP); v.scroll:SetPoint("BOTTOMRIGHT", -PAD - 24, 40)
     v.content = CreateFrame("Frame", nil, v.scroll); v.content:SetSize(W - 2 * PAD - 30, ROW)
@@ -116,7 +162,8 @@ Layout = function()
     win.tabList:SetText(isList and "|cffffffffFeatures|r" or "Features")
     win.tabTotals:SetText(isList and "Totals" or "|cffffffffTotals|r")
     if isList then
-        local list = ns.FeatureRows(showReleased)
+        Headers(win.list, "list")
+        local list = ns.FeatureRows(showReleased, sorting.list.key, sorting.list.desc)
         local n = 0
         Fill(win.list, list, function(r, f)
             local c = BG[f.status] or BG.dev
@@ -131,9 +178,11 @@ Layout = function()
         win.empty:SetShown(#list == 0)
         win.empty:SetText(#ns.Features() == 0 and "No features yet: run tools/features.js." or "Everything is released.")
     else
+        Headers(win.totals, "totals")
         local mods, all = ns.FeatureTotals()
         local list = {}
         for _, m in ipairs(mods) do list[#list + 1] = m end
+        ns.SortRows(list, sorting.totals.key, sorting.totals.desc) -- the mods only: the summary rows stay below
         -- the total, then the newest, median and oldest of the mods' last changes, each on its own row
         list[#list + 1] = all
         if #mods > 0 then
@@ -194,13 +243,13 @@ local function Build()
     cbText:SetPoint("LEFT", cb, "RIGHT", 2, 0); cbText:SetText("Show released")
     cb:SetScript("OnClick", function(self) showReleased = self:GetChecked() and true or false; Layout() end)
     win.released = cb
-    win.list = View("ModTodoFeaturesList", LIST_COLS)
-    win.totals = View("ModTodoFeaturesTotals", TOTAL_COLS)
+    win.list = View("ModTodoFeaturesList", LIST_COLS, "list")
+    win.totals = View("ModTodoFeaturesTotals", TOTAL_COLS, "totals")
     win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     win.empty:SetPoint("TOPLEFT", PAD + 6, -TOP - 6)
     local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", PAD, 16)
-    hint:SetText("Oldest status first. Hover a row for the whole changelog line. /mtd features opens this.")
+    hint:SetText("Oldest status first; click a column to sort by it. Hover a row for the whole changelog line. /mtd features opens this.")
     local done = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     done:SetSize(80, 22); done:SetPoint("BOTTOMRIGHT", -PAD, 10); done:SetText("Done")
     done:SetScript("OnClick", function() win:Hide() end)
@@ -242,4 +291,11 @@ function ns.StaleWeight(addon)
     local d = ns.StaleDays(addon)
     if not d then return 0 end
     return math.min(STALE_MAX, d * 86400 / STALE_WEEK)
+end
+
+-- for the tests: the header buttons, and the sort of each tab
+function ns.FeaturesHeads() return { list = win and win.list.heads, totals = win and win.totals.heads } end
+function ns.FeaturesSorting()
+    return string.format("%s %s / %s %s", sorting.list.key, sorting.list.desc and "desc" or "asc",
+        sorting.totals.key, sorting.totals.desc and "desc" or "asc")
 end

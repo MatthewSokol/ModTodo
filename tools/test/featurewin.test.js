@@ -66,3 +66,18 @@ test("combat hides it, and it waits for a quiet moment", () => {
   g.lua(`NS.ShowFeatures("manual"); fire("PLAYER_REGEN_DISABLED")`);
   assert.strictEqual(g.lua(`return tostring(NS.FeaturesShown())`), "false", "combat closes it");
 });
+
+test("any column sorts both ways; Since (oldest first) is the default", () => {
+  const g = game();
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(true))`), "Done,Old,Trying,Early,New", "Since, oldest first");
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(true, "at", true))`), "New,Early,Trying,Old,Done");
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(true, "name"))`), "Done,Early,New,Old,Trying");
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(true, "status"))`), "New,Early,Trying,Done,Old", "by how far along, then date");
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(true, "mod", true))`), "Early,Done,Trying,Old,New", "Mod D..A, a mod's rows oldest first");
+  // clicking headers: Feature, then Feature again (reversed); the Totals tab keeps its own order
+  g.lua(`NS.ShowFeatures("manual", "list"); local h = NS.FeaturesHeads()
+    h.list[2].scripts.OnClick(); h.list[2].scripts.OnClick()
+    NS.ShowFeatures("manual", "totals"); h.totals[2].scripts.OnClick()`);
+  assert.strictEqual(g.lua(`return NS.FeaturesSorting()`), "name desc / total asc");
+  assert.strictEqual(g.lua(`local mods = NS.FeatureTotals(); NS.SortRows(mods, "total", true); return mods[1].addon`), "A");
+});
