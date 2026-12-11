@@ -113,3 +113,34 @@ test("a prerelease named (Alpha) is an alpha: no Beta, no deadline, never READY"
   assert.deepStrictEqual([r.beta, r.alpha, r.days, r.deadline, r.deadlineDue, r.ready, r.missing[0]],
     [null, "v1.3.0", 0, null, false, false, "alpha only, no Beta yet"]);
 });
+
+// what a day played with this installed version counts as: "beta", "dev" or null (not toward the Beta)
+const kind = (v) => {
+  shippedAgo = 2;
+  sv("ACC1", { [v]: ["2026-12-04"] });
+  sv("ACC2", {});
+  const r = ready();
+  return r.daysOnBeta ? "beta" : r.daysOnDev ? "dev" : null;
+};
+
+test("a build stamped with an exact candidate tag counts by the commit the tag names", () => {
+  // dev-routine tags the Beta's commit candidate/v1.3.0 and v1.3.0: of two lightweight tags, git describe
+  // (install.js's version stamp) names the candidate one
+  git(["tag", "candidate/v1.3.0", "v1.3.0^{commit}"]);
+  git(["tag", "candidate/v1.4.0", after]);
+  git(["tag", "candidate/v1.2.0", before]);
+  assert.strictEqual(kind("candidate/v1.3.0"), "beta", "the Beta's own commit");
+  assert.strictEqual(kind("candidate/v1.3.0-dirty"), "dev", "the Beta's commit with local changes");
+  assert.strictEqual(kind("v1.3.0-dirty"), "dev", "the Beta's tag with local changes");
+  assert.strictEqual(kind("candidate/v1.4.0"), "dev", "a newer candidate that contains the Beta");
+  assert.strictEqual(kind("candidate/v1.2.0"), null, "an older candidate that doesn't");
+});
+
+test("when git can't tell (a commit or tag not in the repo), the describe's own words decide", () => {
+  assert.strictEqual(kind("v1.3.0-2-gdeadbee"), "dev", "built after the Beta's tag");
+  assert.strictEqual(kind("candidate/v1.3.0-2-gdeadbee-dirty"), "dev", "built after its candidate tag");
+  assert.strictEqual(kind("v1.2.0-2-gdeadbee"), null, "built after an older tag");
+  git(["tag", "-d", "candidate/v1.3.0"]);
+  assert.strictEqual(kind("candidate/v1.3.0"), "beta", "the Beta's candidate tag, gone from the repo");
+  assert.strictEqual(kind("candidate/v1.5.0"), null, "a candidate the repo doesn't have");
+});

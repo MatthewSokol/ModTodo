@@ -52,22 +52,33 @@ function beta(dir) {
   return { tag, shipped: new Date(rel.publishedAt).toISOString(), source: "prerelease" };
 }
 
-// Does an installed build contain the Beta's code? The Beta itself; a dev build whose git describe hash
-// has the tag as an ancestor (vX.Y.Z-N-g<hash>, candidate/...-g<hash>, or a bare hash); if the hash isn't
-// in the repo, a describe that starts with the tag. A build from before the tag doesn't.
+// Does an installed build contain the Beta's code? v is its version as played keeps it (no leading v): the
+// zip's tag, or the git describe install.js stamps a dev build with. "beta": the Beta itself, or another tag
+// on its commit (dev-routine tags it candidate/vX.Y.Z and vX.Y.Z, and of two lightweight tags describe names
+// the candidate one). "dev": a build that has the Beta's commit as an ancestor, by its describe hash
+// (vX.Y.Z-N-g<hash>, candidate/...-g<hash>, or a bare hash) or by the commit its tag names, or the Beta's
+// commit with local changes (-dirty). When git can't tell (no repo, or the tag or commit isn't in it), a
+// describe that starts with the Beta's tag or its candidate tag counts. A build from before the Beta doesn't.
 const ancestry = new Map();
 function contains(dir, tag, v) {
   if (norm(v) === norm(tag)) return "beta";
-  const m = /(?:^|-g)([0-9a-f]{7,40})(?:-dirty)?$/.exec(v);
-  if (!m) return null;
-  const key = `${dir}|${tag}|${m[1]}`;
-  if (!ancestry.has(key)) {
-    let ok;
-    try { execFileSync("git", ["merge-base", "--is-ancestor", tag, m[1]], { cwd: dir, stdio: "ignore", timeout: 15000 }); ok = true; }
-    catch (e) { ok = e.status === 1 ? false : new RegExp(`^v?${norm(tag).replace(/\./g, "\.")}-\d+-g`).test(v); }
-    ancestry.set(key, ok);
+  const key = `${dir}|${tag}|${v}`;
+  if (!ancestry.has(key)) ancestry.set(key, buildKind(dir, tag, v));
+  return ancestry.get(key);
+}
+const commitOf = (dir, ref) => { try { return git(dir, ["rev-parse", "--verify", "--quiet", ref + "^{commit}"]); } catch { return null; } };
+function buildKind(dir, tag, v) {
+  const dirty = /-dirty$/.test(v), at = v.replace(/-dirty$/, "");
+  const hash = (/(?:^|-g)([0-9a-f]{7,40})$/.exec(at) || [])[1];
+  // a describe that is only a tag names a commit in the mod's repo (a leading v may have been dropped)
+  const build = hash || commitOf(dir, "refs/tags/" + at) || (/^\d/.test(at) ? commitOf(dir, "refs/tags/v" + at) : null);
+  if (build) {
+    if (!hash && build === commitOf(dir, "refs/tags/" + tag)) return dirty ? "dev" : "beta";
+    try { execFileSync("git", ["merge-base", "--is-ancestor", tag, build], { cwd: dir, stdio: "ignore", timeout: 15000 }); return "dev"; }
+    catch (e) { if (e.status === 1) return null; }
   }
-  return ancestry.get(key) ? "dev" : null;
+  const m = new RegExp(`^(?:candidate/)?v?${norm(tag).replace(/\./g, "\\.")}(-\\d+-g[0-9a-f]{7,40})?$`).exec(at);
+  return m ? (m[1] || dirty ? "dev" : "beta") : null;
 }
 
 // { addon: { normalized version: Set of dates } } from every ModTodo.lua
