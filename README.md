@@ -35,7 +35,7 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 | `/mtd now` | Show tests that fit right now (also a keybinding) |
 | `/mtd list` | List open tasks and whether each fits right now |
 | `/mtd status` | When the next popup is due, the learned batch size, and counts |
-| `/mtd priority` | Order your mods for the next rollout (also asked once a day, and a button in settings) |
+| `/mtd priority` | Order your mods for the next rollout (also asked once a day, starting from the predicted order, and a button in settings) |
 | `/mtd settings` or `/mtd options` | Settings |
 | `/mtd log off\|basic\|verbose` | Chat logging |
 | `/mtd ping` | Leave a test `[MTD]` line in the chat log |

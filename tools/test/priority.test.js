@@ -77,3 +77,37 @@ test("every mod you ordered lifts its tests: below the top three your order stil
   assert.match(g.lua(`return ids()`), /^M5\/v,M5\/a,M1\/v,M2\/v,M3\/v,M4\/v,M6\/v/);
   assert.strictEqual(g.lua(`return NS.AddonWeight("M1") .. " " .. NS.AddonWeight("M2") .. " " .. (NS.AddonWeight("M4") < 1 and "small" or "big")`), "4 3 small");
 });
+
+test("each day starts from the predicted order; an order set today stays; sorting a column changes only the view", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, mods = {
+    { addon = "AddonA", title = "A", score = 5, downloads = 900, touched = "2026-12-01" },
+    { addon = "AddonB", title = "B", score = 40, downloads = 10, touched = "2026-12-13" },
+    { addon = "AddonC", title = "C", score = 12 },
+    { addon = "AddonD", title = "D" },
+  }, tasks = {} }` });
+  g.lua(`function order() return table.concat(NS.PrioAddons(), ",") end
+    function shown() return table.concat(NS.PrioView(), ",") end
+    ModTodoDB.prio = { order = { "AddonD", "AddonA", "AddonC", "AddonB" }, at = 1, day = "2000-01-01" }`);
+  g.lua(`NS.ShowPriority("daily")`);
+  assert.strictEqual(g.lua(`return order()`), "AddonB,AddonC,AddonA,AddonD", "highest score first; no score after");
+  assert.strictEqual(g.lua(`return NS.PrioViewKey()`), "score desc");
+  assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "false", "the view matches your order");
+  // you move A to the top; opening again today keeps your order
+  g.lua(`NS.MoveAddon("AddonA", -1); NS.MoveAddon("AddonA", -1); NS.ShowPriority("manual")`);
+  assert.strictEqual(g.lua(`return order()`), "AddonA,AddonB,AddonC,AddonD");
+  assert.strictEqual(g.lua(`return shown()`), "AddonB,AddonC,AddonA,AddonD", "the view is still sorted by score");
+  assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "true", "and offers to use it");
+  // a column header sorts the view only: downloads, most first
+  g.lua(`NS.PrioHeads()[4].scripts.OnClick()`);
+  assert.strictEqual(g.lua(`return shown() .. " | " .. order()`), "AddonA,AddonB,AddonC,AddonD | AddonA,AddonB,AddonC,AddonD");
+  g.lua(`NS.PrioHeads()[5].scripts.OnClick()`); // last touched, newest first; none at the end
+  assert.strictEqual(g.lua(`return shown()`), "AddonB,AddonA,AddonC,AddonD");
+  g.lua(`NS.PrioApply().scripts.OnClick()`);
+  assert.strictEqual(g.lua(`return order() .. " " .. NS.PrioViewKey()`), "AddonB,AddonA,AddonC,AddonD order asc", "Use this order copies it");
+});
+
+test("without predictions the day keeps your last order", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, mods = { { addon = "AddonA", title = "A" }, { addon = "AddonB", title = "B" } }, tasks = {} }` });
+  g.lua(`ModTodoDB.prio = { order = { "AddonB", "AddonA" }, at = 1, day = "2000-01-01" }; NS.ShowPriority("daily")`);
+  assert.strictEqual(g.lua(`return table.concat(NS.PrioAddons(), ",")`), "AddonB,AddonA");
+});
