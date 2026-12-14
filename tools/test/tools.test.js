@@ -194,3 +194,22 @@ test("queue add --mins and queue time set the estimate without making the task n
   assert.throws(() => run("queue.js", "time", "--addon", "AddonA", "--step", "2.4.1", "--mins", "0"));
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.4.2", "--text", "x", "--check-mins", "1"));
 });
+
+test("predictions: read from priority.json into Tasks.lua; a missing or broken file means none", () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const { readPredictions } = require("../predict.js");
+  const { tasksLua } = require("../store.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mtd-pred-"));
+  const f = path.join(dir, "priority.json");
+  fs.writeFileSync(f, JSON.stringify({ mods: [{ folder: "AddonA", score: 12.5, downloads: 40, lastTouched: "2026-12-13" },
+    { folder: "AddonB", score: 3, downloads: 0, lastTouched: null }, { folder: "Bad" }] }));
+  const p = readPredictions(f);
+  assert.deepStrictEqual(Object.keys(p), ["AddonA", "AddonB"]);
+  const { text } = tasksLua({ tasks: [] }, 1, [{ addon: "AddonA", title: "A" }, { addon: "AddonB", title: "B" }, { addon: "C", title: "C" }], [], [], p);
+  assert.match(text, /addon = "AddonA", title = "A", iface = \{  \}, score = 12\.5, downloads = 40, touched = "2026-12-13" \}/);
+  assert.match(text, /addon = "AddonB", title = "B", iface = \{  \}, score = 3, downloads = 0 \}/);
+  assert.match(text, /addon = "C", title = "C", iface = \{  \} \}/);
+  fs.writeFileSync(f, "{ not json");
+  assert.deepStrictEqual(readPredictions(f), {});
+  assert.deepStrictEqual(readPredictions(path.join(dir, "missing.json")), {});
+});
