@@ -19,18 +19,29 @@ local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes b
 
 ns.ANSWERS = { started = "Done (part 1)", did = "Did it", passed = "Passed", but = "Passed, but", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
 
--- Only the testing backlog is offered: a [beta] or [release] task blocks a release and stays on its
--- checklist (an older Tasks.lua may still hold one; its answers are kept for when it's retagged backlog).
-local shown, from
-function ns.Tasks()
-    local all = (ModTodoTasks and ModTodoTasks.tasks) or {}
-    if from ~= all or not shown or #shown + (shown.held or 0) ~= #all then
-        shown, from = { held = 0 }, all
-        for _, t in ipairs(all) do
-            if t.tier == "beta" or t.tier == "release" then shown.held = shown.held + 1 else shown[#shown + 1] = t end
-        end
+function ns.Tasks() return (ModTodoTasks and ModTodoTasks.tasks) or {} end
+
+-- What comes first: fixing known bugs (a .retest row checks a fix), then shipping (a [beta] or [release]
+-- row blocks a release; more when the mod already has a Beta out), then the testing backlog.
+local BUG_WEIGHT, BLOCK_WEIGHT, BETA_OUT_WEIGHT = 30, 15, 3
+function ns.Blocking(task)
+    if tostring(task.step or ""):lower():find("%.retest$") then return "bug" end
+    if task.tier == "beta" or task.tier == "release" then return task.tier end
+end
+local betaOut, betaFrom
+local function BetaOut(addon)
+    local f = ModTodoTasks and ModTodoTasks.features
+    if betaFrom ~= f then
+        betaOut, betaFrom = {}, f
+        for _, x in ipairs(f or {}) do if x.status == "beta" then betaOut[x.addon] = true end end
     end
-    return shown
+    return betaOut[addon] or false
+end
+function ns.BlockWeight(task)
+    local b = ns.Blocking(task)
+    if b == "bug" then return BUG_WEIGHT end
+    if b then return BLOCK_WEIGHT + (BetaOut(task.addon) and BETA_OUT_WEIGHT or 0) end
+    return 0
 end
 
 -- A task's state. A new revision of the task (its text or needs changed) starts fresh.
@@ -249,7 +260,7 @@ function ns.Candidates(ctx, filter)
                 local s = ns.State(task)
                 local rare = ns.IsRare(task)
                 local nudge = rare and 0 or math.min(BAD_NUDGE_MAX, (s.bad or 0) * BAD_NUDGE) -- you said Bad time to it
-                list[#list + 1] = { task = task, rank = rank + weight[a] + p0 - nudge + (rare and RARE_WEIGHT or 0), shown = s.shown, rare = rare }
+                list[#list + 1] = { task = task, rank = rank + weight[a] + p0 - nudge + (rare and RARE_WEIGHT or 0) + ns.BlockWeight(task), shown = s.shown, rare = rare }
             end
         end
     end

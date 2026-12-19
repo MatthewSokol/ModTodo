@@ -24,6 +24,8 @@ local DONE_TEXT = {
     wrong = "|cffffcc00Wrong scenario|r", bad = "|cffaaaaaaBad time|r", auto = "|cff55ff55Confirmed by its journal|r",
 }
 
+local BLOCK_TAG = { bug = "  |cffff5555BUG RE-TEST|r", beta = "  |cffffcc00BLOCKS BETA|r", release = "  |cffffcc00BLOCKS RELEASE|r" }
+
 local function Touch() lastTouch = GetTime() end
 
 -- The title says why it popped up now.
@@ -191,7 +193,8 @@ function Layout()
         r.head:SetText((task.addon or "?") .. " " .. (task.step or task.id)
             .. (part == "a" and "  |cffffcc00SETUP|r (1 of 2)" or part == "b" and "  |cff66ccffVALIDATION|r (2 of 2)" or "")
             .. "  |cffaaaaaa" .. ns.MinutesText(ns.Minutes(task)) .. "|r"
-            .. (ns.IsRare(task) and "  |cffff8800RARE CHANCE|r" or ""))
+            .. (ns.IsRare(task) and "  |cffff8800RARE CHANCE|r" or "")
+            .. (BLOCK_TAG[ns.Blocking(task) or ""] or ""))
         r.text:SetText(ns.TaskText(task) or "")
         local h = 12 + 2 + r.text:GetStringHeight()
         if answer then

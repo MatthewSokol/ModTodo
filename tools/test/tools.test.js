@@ -142,39 +142,39 @@ test("queue add --check makes a two-part task, and refuses a reload need with it
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.3", "--text", "x", "--after", "login"));
 });
 
-test("only the testing backlog is queued: [beta]/[release] rows are refused, held at sync, and come back as [backlog]", () => {
+test("blocking rows are queued with their tier; held tasks from the backlog-only days open again, answers kept", () => {
   const file = path.join(code, "RepoA", "TESTING.md");
   fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [beta]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
   const listed = run("checklists.js", "--addon", "AddonA");
+  assert.match(listed, /2\.5\.1\s+\[beta\] Core/);
   assert.match(listed, /2\.5\.3\s+Old corner/);
-  assert.doesNotMatch(listed, /2\.5\.[12]/, "blocking rows stay on the release checklist");
-  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.1", "--text", "Core"), /blocks a release/);
-  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.9", "--text", "x", "--tier", "release"), /blocks a release/);
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.2", "--text", "Settings");
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.9", "--text", "x", "--tier", "alpha"));
-  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.3", "--text", "Corner", "--tier", "backlog");
-  // a task queued before the rule (an old beta tier) is held by sync, keeping its rev and so its answers
-  const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
-  q.tasks.push({ id: "AddonA/2.5.1", addon: "AddonA", step: "2.5.1", rev: "oldrev01", added: 1, text: "Core", needs: {}, status: "open", tier: "beta" });
-  fs.writeFileSync(path.join(tmp, "data", "queue.json"), JSON.stringify(q));
   const task = (id) => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/" + id);
-  assert.match(run("checklists.js", "--addon", "AddonA"), /blocking: AddonA\/2\.5\.1 is a \[beta\] row/);
-  assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: held/);
-  assert.deepStrictEqual([task("2.5.1").status, task("2.5.1").rev], ["held", "oldrev01"]);
-  assert.doesNotMatch(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /2\.5\.1/);
-  // the Beta shipped with it unticked: retagged backlog, it comes back as it was
+  assert.strictEqual(task("2.5.2").tier, "release");
+  assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /step = "2\.5\.2".*tier = "release"/);
+  // held by the backlog-only Mod Todo: sync opens it again with its row's tier, keeping its rev and so its answers
+  const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
+  q.tasks.push({ id: "AddonA/2.5.1", addon: "AddonA", step: "2.5.1", rev: "oldrev01", added: 1, text: "Core", needs: {}, status: "held", tier: "beta" });
+  fs.writeFileSync(path.join(tmp, "data", "queue.json"), JSON.stringify(q));
+  assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: open again \(\[beta\] blocks a release: offered first\)/);
+  assert.deepStrictEqual([task("2.5.1").status, task("2.5.1").tier, task("2.5.1").rev], ["open", "beta", "oldrev01"]);
+  // the row is retagged backlog after a promotion: sync follows it
   fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [backlog]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
-  assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: open again/);
-  assert.deepStrictEqual([task("2.5.1").status, task("2.5.1").tier, task("2.5.1").rev], ["open", undefined, "oldrev01"]);
+  assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: tier backlog/);
+  assert.strictEqual(task("2.5.1").tier, undefined);
 });
 
-test("the game never offers a [beta] or [release] task an older Tasks.lua still holds", () => {
+test("bug re-tests come first, then rows that block a release (more with a Beta out), then the backlog", () => {
   const { load } = require("./lua.js");
-  const g = load({ tasks: `ModTodoTasks = { generated = 1, tasks = {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, features = { { addon = "AddonB", name = "x", status = "beta", at = 1 } }, tasks = {
     { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1, text = "backlog" },
     { id = "A/2", addon = "AddonA", step = "2", rev = "r1", added = 2, text = "beta", tier = "beta" },
-    { id = "A/3", addon = "AddonA", step = "3", rev = "r1", added = 3, text = "release", tier = "release" },
+    { id = "B/3", addon = "AddonB", step = "3", rev = "r1", added = 3, text = "release", tier = "release" },
+    { id = "A/4", addon = "AddonA", step = "2.1.retest", rev = "r1", added = 4, text = "re-test" },
   } }` });
-  assert.strictEqual(g.lua(`local t = {} for _, x in ipairs(NS.Tasks()) do t[#t+1] = x.id end return table.concat(t, ",")`), "A/1");
+  g.lua(`wow.loaded.AddonA = true; wow.loaded.AddonB = true`);
+  assert.strictEqual(g.lua(`local t = {} for _, c in ipairs(NS.Candidates(NS.Snapshot("x"))) do t[#t+1] = c.task.id end return table.concat(t, ",")`), "A/4,B/3,A/2,A/1");
 });
 
 test("a tier tag can sit anywhere on the row; in a tiered checklist untagged rows are setup", () => {
@@ -189,7 +189,9 @@ test("a tier tag can sit anywhere on the row; in a tiered checklist untagged row
   const out = run("checklists.js", "--addon", "AddonZ", "--all");
   assert.match(out, /2\.1\.1\s+\[beta\] Play this/);
   assert.match(out, /5\.9\s+\[release\] Late section/, "a tag counts in any section");
-  assert.doesNotMatch(run("checklists.js", "--addon", "AddonZ"), /Pipeline step|Play this|Late section/, "only backlog rows are to queue");
+  const todo = run("checklists.js", "--addon", "AddonZ");
+  assert.match(todo, /Play this/); assert.match(todo, /Late section/, "blocking rows are queued too");
+  assert.doesNotMatch(todo, /Pipeline step/, "untagged rows in a tiered checklist are setup");
   assert.doesNotMatch(run("checklists.js", "--addon", "AddonZ"), /CurseForge/, "setup stays setup, tagged or not");
 });
 
@@ -234,16 +236,16 @@ test("predictions: read from priority.json into Tasks.lua; a missing or broken f
   assert.deepStrictEqual(readPredictions(path.join(dir, "missing.json")), {});
 });
 
-test("sync holds a page checklist's --tier beta task and leaves its other tasks alone", () => {
+test("sync opens a page checklist's held task again and leaves its other tasks alone", () => {
   const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
-  q.tasks.push({ id: "AddonP/1", addon: "AddonP", step: "1", rev: "r1", added: 1, text: "Page beta", needs: {}, status: "open", tier: "beta" },
+  q.tasks.push({ id: "AddonP/1", addon: "AddonP", step: "1", rev: "r1", added: 1, text: "Page beta", needs: {}, status: "held", tier: "beta" },
     { id: "AddonP/2", addon: "AddonP", step: "2", rev: "r1", added: 1, text: "Page backlog", needs: {}, status: "open" });
   fs.writeFileSync(path.join(tmp, "data", "queue.json"), JSON.stringify(q));
   fs.mkdirSync(path.join(code, "RepoP", ".git"), { recursive: true });
   fs.mkdirSync(path.join(code, "RepoP", "AddonP"), { recursive: true });
   fs.writeFileSync(path.join(code, "RepoP", "AddonP", "AddonP.toc"), "## Title: P\n## Interface: 11509\n");
   const s = run("checklists.js", "sync");
-  assert.match(s, /AddonP\/1: held/);
+  assert.match(s, /AddonP\/1: open again \(\[beta\]/);
   assert.doesNotMatch(s, /AddonP\/2/);
 });
 
