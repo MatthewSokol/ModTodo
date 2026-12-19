@@ -97,7 +97,7 @@ function stale(mod, list, q) {
     } else if (r.ticked) out.push({ t, why: "ticked" });
     else if (t.status === "held") { if (!blocking(r.tier)) out.push({ t, why: "unheld", r }); }
     else if (blocking(r.tier)) out.push({ t, why: "blocking", r }); // held first: a reworded [beta] row is still not offered
-    else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed" });
+    else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed", r });
     else if (t.tier) out.push({ t, why: "tier", r });
   }
   return out;
@@ -116,7 +116,7 @@ function main() {
       // a checklist kept only on a page: the tools can't read its rows, so only a --tier beta/release task is held
       const found = file ? stale(mod, rows(file), q) : stale(mod, [], q).filter((x) => x.why === "blocking");
       for (const { t, why, r } of found) {
-        if (why === "changed") { console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
+        if (why === "changed") { if (t.tier) { delete t.tier; n++; } console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
         if (why === "tier") { delete t.tier; console.log(`${t.id}: tier backlog (from the checklist)`); n++; continue; }
         if (why === "blocking") { t.status = "held"; if (r) t.tier = r.tier; console.log(`${t.id}: held (a [${t.tier}] row blocks a release; it stays on the checklist)`); n++; continue; }
         if (why === "unheld") { t.status = "open"; delete t.tier; console.log(`${t.id}: open again (its row is backlog now)`); n++; continue; }
