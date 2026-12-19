@@ -10,7 +10,7 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 
 - Never pop up in combat, within 20 s of combat, while dead, on a taxi, in a cutscene or mid-cast. Typing in chat is not activity (the chat box is still open while a slash command runs). Hide on combat start.
 - Never ask the user to `/reload` for new tasks: `Tasks.lua` is picked up at the next natural login or reload. Tasks that need a reload (`needs.reload`) are offered only while resting; prefer a two-part task (`--check`), which never asks for one.
-- The panel never takes keyboard focus unless the user clicks Passed but, Failed or Wrong scenario to write a note.
+- The panel never takes keyboard focus unless the user clicks Passed but, Failed, Wrong scenario or Bad time's Other... to write a note.
 
 ## Data flow
 
@@ -35,6 +35,7 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 - `--mins N`: about how many minutes the test takes, shown on its row (`--check-mins` for a two-part task's check). Without it the game guesses 3, or 1 for `--quick` and checks. `queue.js time --addon <Folder> --step <id> --mins N` changes only the estimate (the task keeps its answers).
 - **Only the testing backlog is queued:** `[beta]` and `[release]` rows block a release, so they stay on its checklist and are never queued (`add` refuses them, whether from the row's tag or `--tier`). Once a Beta, a promotion or the 7-day deadline leaves one unticked, the mod's session retags it `[backlog]` and queues it. `checklists.js` lists only backlog rows as not yet queued; `sync` holds a queued `[beta]`/`[release]` task (status `held`, answers kept, never offered in game) and opens it again once its row is `[backlog]`. `--tier backlog` is for page checklists, which these tools can't read.
 - `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
+- **Rare scenarios** (a zone, an instance, a trainer, a class or level the user seldom plays): cut the test to its simplest, least disruptive steps (one short action, no setup or travel; anything else goes in a `--check` or another row) and queue it `--rare`. When it fits, the game offers it first, even at a moment the user is usually busy, marked as a rare chance. `add` warns when a rare test's text looks long. `harvest.js` lists the tests the game found rarely fit in play: simplify those and re-add them `--rare`.
 - `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
 - The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.
 - After the user plays: `node ~/code/ModTodo/tools/harvest.js --addon <Folder>`. Its "Write back to the checklist" list says what to do to each row, in that mod's own session (each mod's checklist is written only by its session): tick, tick + note (Passed, but: tick the row, and the note is a new problem of its own), add problem (Failed, with the note), fix needs (Wrong scenario: fix the needs and `add` it again), check journal. Then `checklists.js sync`.
