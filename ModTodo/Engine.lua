@@ -8,6 +8,8 @@ local RESULTS_MAX = 1000
 local SNOOZE_BAD = 3600      -- "Bad time" hides that test this long,
 local BAD_NUDGE, BAD_NUDGE_MAX = 1, 3 -- lowers its rank a little each time (at most this much),
 local BAD_PAUSE = 10 * 60   -- and no other test pops up on its own for this long: you're likely busy
+local EXTERNAL_PAUSE = 60 * 60 -- (an hour when you're busy testing or developing something else)
+local SHORT_FOR = 60 * 60   -- "not enough time": quick tests only for this long
 local MAX_BATCH = 5
 local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes back if it's this recent
 
@@ -269,7 +271,8 @@ end
 -- answer: did, passed, but, failed, wrong or bad. "but" is a pass with a note about something nearby that
 -- misbehaved: the step itself counts as passed (or, for a task with a proof, as "Did it"). "Did it" (tasks with a proof) and "Passed" (tasks without)
 -- never both apply to one task.
-function ns.Answer(task, answer, note)
+-- reason (Bad time only): one of ns.BAD_REASONS' keys, or nil (the X).
+function ns.Answer(task, answer, note, reason)
     local s = ns.State(task)
     local ctx = ns.Snapshot()
     if answer == "started" then -- part 1 of a two-part task
@@ -297,18 +300,20 @@ function ns.Answer(task, answer, note)
         s.wrongSig = ns.Signature(ctx); Record(task, "wrong", note)
     elseif answer == "bad" then
         s.snoozeUntil, s.bad = time() + SNOOZE_BAD, (s.bad or 0) + 1
-        ns.quietUntil = GetTime() + BAD_PAUSE -- the next test waits a little (popups you ask for don't)
-        Record(task, "bad", note)
+        ns.quietUntil = GetTime() + (reason == "external" and EXTERNAL_PAUSE or BAD_PAUSE) -- (popups you ask for don't wait)
+        if reason == "short" then ns.shortUntil = GetTime() + SHORT_FOR end
+        Record(task, "bad", note, { reason = reason })
     else
         return
     end
     local p = ns.popup
     if p then
         p.answers[task.id] = answer
+        if reason then p.reasons[task.id] = reason end
         if answer ~= "bad" then p.answered = p.answered + 1 end
     end
     ns.Log("verbose", task.id .. ": " .. ns.ANSWERS[answer])
-    ns.Beacon(task.id .. " " .. answer .. ((note and note ~= "") and (": " .. note) or ""))
+    ns.Beacon(task.id .. " " .. answer .. (reason and ("/" .. reason) or "") .. ((note and note ~= "") and (": " .. note) or ""))
     ns.CheckAddonDone(task.addon)
 end
 
@@ -389,9 +394,15 @@ function ns.Pop(trigger, filter, opts)
     local ctx = ns.Snapshot(trigger)
     local bucket = ns.Bucket(ctx)
     -- a moment where you've mostly said Bad time waits (popups you ask for, checks and light ones don't)
-    if not opts.noLearn and ns.BadMoment and ns.BadMoment(trigger, bucket) then
-        ns.Log("verbose", "not now: you're usually busy at " .. trigger .. " (" .. bucket .. ")")
+    local busy, why = false, nil
+    if not opts.noLearn and ns.BadNow then busy, why = ns.BadNow(trigger, bucket, ctx) end
+    if busy then
+        ns.Log("verbose", "not now: you're usually busy then (" .. tostring(why) .. ")")
         return false
+    end
+    if trigger ~= "manual" and ns.ShortOnTime and ns.ShortOnTime(ctx) then -- short on time: quick tests only
+        local inner = filter
+        filter = function(task) return ns.Minutes(task) <= 1 and (not inner or inner(task)) end
     end
     local list = ns.Candidates(ctx, filter)
     if #list == 0 then return false end
@@ -408,7 +419,7 @@ function ns.Pop(trigger, filter, opts)
         s.shown, s.lastShown = s.shown + 1, time()
         picked[#picked + 1] = task
     end
-    ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {}, noLearn = opts.noLearn }
+    ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {}, reasons = {}, ctx = ctx, noLearn = opts.noLearn }
     -- remembered, so a test that asks for a /reload can still be answered after it
     local ids = {}
     for _, task in ipairs(picked) do ids[#ids + 1] = task.id end
