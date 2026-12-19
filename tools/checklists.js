@@ -84,12 +84,17 @@ const blocking = (tier) => tier === "beta" || tier === "release";
 const tierOf = (r) => (r && blocking(r.tier) ? r.tier : undefined);
 const isRetest = (id) => /\.retest$/i.test(String(id));
 // A mod's tests that still block a release: unticked [beta]/[release] and .retest rows on its checklist, and
-// open queued tasks with a blocking tier or a .retest step (a page checklist only has those). While any is
-// left, the mod's testing backlog isn't queued: the user ships first, then tests the backlog.
+// open queued tasks with a blocking tier or a .retest step (a page checklist only has those). Rows that
+// aren't play tests (setup, a gate, a test profile: not playable, or skipped in the queue) don't count, since
+// Mod Todo can't offer them. While any is left, the mod's testing backlog isn't queued: the user ships first.
+function blockingRows(list, addon, q) {
+  const skipped = new Set(q.tasks.filter((t) => t.addon === addon && (t.status === "skipped" || t.status === "removed")).map((t) => t.step));
+  return list.filter((r) => !r.ticked && (blocking(r.tier) || isRetest(r.id)) && playable(r) && !skipped.has(r.id));
+}
 function blockersOf(addon, q) {
   const mod = myMods().find((m) => m.addon === addon);
   const file = mod && checklistOf(mod);
-  const ids = new Set(file ? rows(file).filter((r) => !r.ticked && (blocking(r.tier) || isRetest(r.id))).map((r) => r.id) : []);
+  const ids = new Set(file ? blockingRows(rows(file), addon, q).map((r) => r.id) : []);
   for (const t of q.tasks) if (t.addon === addon && t.status === "open" && (blocking(t.tier) || isRetest(t.step))) ids.add(t.step);
   return [...ids];
 }
@@ -145,7 +150,7 @@ function main() {
     const tiered = list.some((r) => r.tier);
     const play = list.filter((r) => playable(r) && (!tiered || r.tier));
     // backlog rows wait while anything still blocks the release
-    const holdBacklog = list.some((r) => !r.ticked && (blocking(r.tier) || isRetest(r.id)));
+    const holdBacklog = blockingRows(list, mod.addon, q).length > 0;
     const todo = play.filter((r) => !queued.has(r.id) && (!holdBacklog || blocking(r.tier) || isRetest(r.id)));
     const st = stale(mod, list, q);
     if (!addon) {

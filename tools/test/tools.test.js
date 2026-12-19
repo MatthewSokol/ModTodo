@@ -165,6 +165,10 @@ test("blocking rows are queued with their tier; held tasks from the backlog-only
   fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [backlog]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
   assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: tier backlog/);
   assert.strictEqual(task("2.5.1").tier, undefined);
+  // a blocking row that isn't a play test (skipped: setup, a test profile) doesn't hold the backlog back
+  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [backlog]", "- [x] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]", "- [ ] 2.5.4 Clean install [beta]"].join("\n"));
+  run("queue.js", "skip", "--addon", "AddonA", "--step", "2.5.4", "--why", "test profile");
+  assert.match(run("checklists.js", "--addon", "AddonA"), /2\.5\.3\s+Old corner/);
   // once nothing blocks the release, the backlog can be queued
   fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [backlog]", "- [x] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
   run("checklists.js", "sync");
