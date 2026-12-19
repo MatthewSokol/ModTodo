@@ -147,7 +147,9 @@ test("blocking rows are queued with their tier; held tasks from the backlog-only
   fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [beta]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
   const listed = run("checklists.js", "--addon", "AddonA");
   assert.match(listed, /2\.5\.1\s+\[beta\] Core/);
-  assert.match(listed, /2\.5\.3\s+Old corner/);
+  assert.doesNotMatch(listed, /2\.5\.3\s+Old corner/, "backlog rows wait while release-blocking rows are left");
+  assert.match(listed, /backlog rows wait until they're done/);
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.3", "--text", "Corner"), /still has 2 release-blocking tests \(2\.5\.1, 2\.5\.2\)/);
   run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.2", "--text", "Settings");
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.9", "--text", "x", "--tier", "alpha"));
   const task = (id) => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/" + id);
@@ -163,6 +165,11 @@ test("blocking rows are queued with their tier; held tasks from the backlog-only
   fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [backlog]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
   assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: tier backlog/);
   assert.strictEqual(task("2.5.1").tier, undefined);
+  // once nothing blocks the release, the backlog can be queued
+  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [backlog]", "- [x] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
+  run("checklists.js", "sync");
+  assert.match(run("checklists.js", "--addon", "AddonA"), /2\.5\.3\s+Old corner/);
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.3", "--text", "Corner");
 });
 
 test("bug re-tests come first, then rows that block a release (more with a Beta out), then the backlog", () => {

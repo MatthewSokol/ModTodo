@@ -82,6 +82,17 @@ function prOpen(dir, step) {
 // offers them first (after bug re-tests, the .retest rows), ahead of the testing backlog.
 const blocking = (tier) => tier === "beta" || tier === "release";
 const tierOf = (r) => (r && blocking(r.tier) ? r.tier : undefined);
+const isRetest = (id) => /\.retest$/i.test(String(id));
+// A mod's tests that still block a release: unticked [beta]/[release] and .retest rows on its checklist, and
+// open queued tasks with a blocking tier or a .retest step (a page checklist only has those). While any is
+// left, the mod's testing backlog isn't queued: the user ships first, then tests the backlog.
+function blockersOf(addon, q) {
+  const mod = myMods().find((m) => m.addon === addon);
+  const file = mod && checklistOf(mod);
+  const ids = new Set(file ? rows(file).filter((r) => !r.ticked && (blocking(r.tier) || isRetest(r.id))).map((r) => r.id) : []);
+  for (const t of q.tasks) if (t.addon === addon && t.status === "open" && (blocking(t.tier) || isRetest(t.step))) ids.add(t.step);
+  return [...ids];
+}
 
 // Queued tasks that no longer match their row: gone, ticked, changed, unheld (held by an older Mod Todo,
 // which kept blocking rows out of the game: open again, answers kept) or tier (the row's tier changed).
@@ -133,19 +144,21 @@ function main() {
     // once a checklist tags tiers, its untagged rows are setup steps (the pipeline, profiles), not tests
     const tiered = list.some((r) => r.tier);
     const play = list.filter((r) => playable(r) && (!tiered || r.tier));
-    const todo = play.filter((r) => !queued.has(r.id));
+    // backlog rows wait while anything still blocks the release
+    const holdBacklog = list.some((r) => !r.ticked && (blocking(r.tier) || isRetest(r.id)));
+    const todo = play.filter((r) => !queued.has(r.id) && (!holdBacklog || blocking(r.tier) || isRetest(r.id)));
     const st = stale(mod, list, q);
     if (!addon) {
       console.log(`${mod.addon.padEnd(28)} ${String(list.filter((r) => !r.ticked).length).padStart(3)} open, ${String(play.length).padStart(3)} playable, ` +
         `${String(todo.length).padStart(3)} not queued${st.length ? `, ${st.length} stale` : ""}  (${path.relative(mod.dir, file)})`);
       continue;
     }
-    console.log(`${mod.addon}: ${path.relative(mod.dir, file)}`);
+    console.log(`${mod.addon}: ${path.relative(mod.dir, file)}${holdBacklog ? "  (release-blocking rows left: backlog rows wait until they're done)" : ""}`);
     for (const r of args.includes("--all") ? list.filter((x) => !x.ticked) : todo) console.log(`  ${r.id.padEnd(12)} ${blocking(r.tier) ? `[${r.tier}] ` : ""}${r.text}`);
     for (const { t, why, r } of st) console.log(why === "tier" ? `  tier: ${t.id} is ${t.tier || "backlog"}, its row says ${tierOf(r) || "backlog"} (sync applies it)`
       : why === "unheld" ? `  unheld: ${t.id} is held (sync offers it again)` : `  stale: ${t.id} (row ${why})`);
   }
 }
 
-module.exports = { rows, playable, rowFor, sig, checklistOf, TIERS, blocking, stale };
+module.exports = { rows, playable, rowFor, sig, checklistOf, TIERS, blocking, stale, blockersOf, isRetest };
 if (require.main === module) main();

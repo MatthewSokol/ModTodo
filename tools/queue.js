@@ -25,7 +25,7 @@
 // offers it ahead of the testing backlog (bug re-tests, .retest rows, come before both).
 // --expect failed: the test is to click Failed (say, to try the note box); Failed with a note then counts as a pass.
 const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
-const { sig, rowFor, TIERS } = require("./checklists.js");
+const { sig, rowFor, TIERS, blockersOf, isRetest } = require("./checklists.js");
 
 function parse(argv) {
   const o = { _: [], need: [], "check-need": [] };
@@ -33,7 +33,7 @@ function parse(argv) {
     const a = argv[i];
     if (!a.startsWith("--")) { o._.push(a); continue; }
     const k = a.slice(2);
-    if (k === "all" || k === "no-sync" || k === "quick" || k === "rare") { o[k] = true; continue; }
+    if (k === "all" || k === "no-sync" || k === "quick" || k === "rare" || k === "force") { o[k] = true; continue; }
     const v = argv[++i];
     if (v === undefined) fail(`--${k} needs a value`);
     if (k === "need" || k === "check-need") o[k].push(v); else o[k] = v;
@@ -116,6 +116,11 @@ if (cmd === "add") {
   if (o.tier && !TIERS.includes(o.tier)) fail("--tier takes beta, release or backlog");
   const tier = o.tier || (row && row.tier);
   if (tier === "beta" || tier === "release") t.tier = tier; else delete t.tier;
+  // the testing backlog waits until nothing blocks the mod's release (an open task can still be updated)
+  if (!t.tier && !isRetest(t.step) && !(existing && existing.status === "open") && !o.force) {
+    const b = blockersOf(t.addon, q).filter((id) => id !== t.step);
+    if (b.length) fail(`${t.id} is a testing backlog row, and ${t.addon} still has ${b.length} release-blocking test${b.length === 1 ? "" : "s"} (${b.slice(0, 8).join(", ")}${b.length > 8 ? ", ..." : ""}). Queue those first; backlog rows wait until none is left (--force overrides).`);
+  }
   const rev = revOf(t);
   // a changed task is a new task: fresh answers, and only journal entries from now on prove it
   if (t.rev !== rev || t.status !== "open") { t.rev = rev; t.added = now(); t.status = "open"; }
