@@ -135,26 +135,39 @@ test("queue add --check makes a two-part task, and refuses a reload need with it
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.3.3", "--text", "x", "--after", "login"));
 });
 
-test("tiers: --tier, or the checklist row's [beta]/[release] tag, and sync keeps them in step", () => {
+test("only the testing backlog is queued: [beta]/[release] rows are refused, held at sync, and come back as [backlog]", () => {
   const file = path.join(code, "RepoA", "TESTING.md");
-  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [beta]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner"].join("\n"));
-  assert.match(run("checklists.js", "--addon", "AddonA"), /2\.5\.1\s+\[beta\] Core feature works\n/);
-  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.1", "--text", "Core");
-  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.3", "--text", "Corner", "--tier", "release");
-  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.2", "--text", "Sticks");
-  const task = (id) => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/" + id);
-  assert.deepStrictEqual([task("2.5.1").tier, task("2.5.3").tier], ["beta", "release"]);
-  assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /tier = "beta"/);
-  const rev = task("2.5.1").rev;
-  // a tag added or changed on the checklist reaches the task at sync, without making it new
-  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [release]", "- [ ] 2.5.2 Settings stick", "- [ ] 2.5.3 Old corner [release]"].join("\n"));
-  assert.match(run("checklists.js", "--addon", "AddonA"), /tier: AddonA\/2\.5\.1 is beta, its row says release/);
-  const s = run("checklists.js", "sync");
-  assert.match(s, /AddonA\/2\.5\.1: tier release/);
-  assert.match(s, /AddonA\/2\.5\.2: tier backlog/);
-  assert.doesNotMatch(s, /2\.5\.3/);
-  assert.deepStrictEqual([task("2.5.1").tier, task("2.5.2").tier, task("2.5.1").rev, task("2.5.1").status], ["release", undefined, rev, "open"]);
+  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [beta]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
+  const listed = run("checklists.js", "--addon", "AddonA");
+  assert.match(listed, /2\.5\.3\s+Old corner/);
+  assert.doesNotMatch(listed, /2\.5\.[12]/, "blocking rows stay on the release checklist");
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.1", "--text", "Core"), /blocks a release/);
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.9", "--text", "x", "--tier", "release"), /blocks a release/);
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.9", "--text", "x", "--tier", "alpha"));
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.3", "--text", "Corner", "--tier", "backlog");
+  // a task queued before the rule (an old beta tier) is held by sync, keeping its rev and so its answers
+  const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
+  q.tasks.push({ id: "AddonA/2.5.1", addon: "AddonA", step: "2.5.1", rev: "oldrev01", added: 1, text: "Core", needs: {}, status: "open", tier: "beta" });
+  fs.writeFileSync(path.join(tmp, "data", "queue.json"), JSON.stringify(q));
+  const task = (id) => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/" + id);
+  assert.match(run("checklists.js", "--addon", "AddonA"), /blocking: AddonA\/2\.5\.1 is a \[beta\] row/);
+  assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: held/);
+  assert.deepStrictEqual([task("2.5.1").status, task("2.5.1").rev], ["held", "oldrev01"]);
+  assert.doesNotMatch(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /2\.5\.1/);
+  // the Beta shipped with it unticked: retagged backlog, it comes back as it was
+  fs.writeFileSync(file, ["- [ ] 2.5.1 Core feature works [backlog]", "- [ ] 2.5.2 Settings stick `[release]`", "- [ ] 2.5.3 Old corner [backlog]"].join("\n"));
+  assert.match(run("checklists.js", "sync"), /AddonA\/2\.5\.1: open again/);
+  assert.deepStrictEqual([task("2.5.1").status, task("2.5.1").tier, task("2.5.1").rev], ["open", undefined, "oldrev01"]);
+});
+
+test("the game never offers a [beta] or [release] task an older Tasks.lua still holds", () => {
+  const { load } = require("./lua.js");
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, tasks = {
+    { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1, text = "backlog" },
+    { id = "A/2", addon = "AddonA", step = "2", rev = "r1", added = 2, text = "beta", tier = "beta" },
+    { id = "A/3", addon = "AddonA", step = "3", rev = "r1", added = 3, text = "release", tier = "release" },
+  } }` });
+  assert.strictEqual(g.lua(`local t = {} for _, x in ipairs(NS.Tasks()) do t[#t+1] = x.id end return table.concat(t, ",")`), "A/1");
 });
 
 test("a tier tag can sit anywhere on the row; in a tiered checklist untagged rows are setup", () => {
@@ -166,11 +179,11 @@ test("a tier tag can sit anywhere on the row; in a tiered checklist untagged row
     "backlog:In the middle of it", "beta:At the end `auto validated`", "undefined:No tag: a pipeline step"]);
   fs.writeFileSync(path.join(code, "RepoZ", "TESTING.md"), ["- [ ] 2.1.1 [beta] Play this", "- [ ] 2.1.2 Pipeline step",
     "- [ ] 5.9 [release] Late section", "- [ ] 3.6 Zip uploaded to CurseForge [backlog]"].join("\n"));
-  const out = run("checklists.js", "--addon", "AddonZ");
+  const out = run("checklists.js", "--addon", "AddonZ", "--all");
   assert.match(out, /2\.1\.1\s+\[beta\] Play this/);
-  assert.doesNotMatch(out, /Pipeline step/);
   assert.match(out, /5\.9\s+\[release\] Late section/, "a tag counts in any section");
-  assert.doesNotMatch(out, /CurseForge/, "setup stays setup, tagged or not");
+  assert.doesNotMatch(run("checklists.js", "--addon", "AddonZ"), /Pipeline step|Play this|Late section/, "only backlog rows are to queue");
+  assert.doesNotMatch(run("checklists.js", "--addon", "AddonZ"), /CurseForge/, "setup stays setup, tagged or not");
 });
 
 test("sync keeps a unit's 2.2.<PR>.n tasks while that PR is open, and retires them once it isn't", () => {

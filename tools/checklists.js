@@ -78,16 +78,27 @@ function prOpen(dir, step) {
   return prCache.get(key);
 }
 
+// [beta] and [release] rows block a release: they stay on its checklist and are never offered in game.
+// Once a Beta, a promotion or the deadline leaves one unticked, its session retags it [backlog] and it's
+// queued (or a held task comes back by itself).
+const blocking = (tier) => tier === "beta" || tier === "release";
+
+// Queued tasks that no longer match their row: gone, ticked, changed, blocking (a [beta] or [release] row:
+// held, its answers kept), unheld (a held task whose row is [backlog] now) or tier (an old tier to clear).
 function stale(mod, list, q) {
   const byId = new Map(list.map((r) => [r.id, r]));
   const out = [];
   for (const t of q.tasks) {
-    if (t.addon !== mod.addon || t.status !== "open") continue;
+    if (t.addon !== mod.addon || (t.status !== "open" && t.status !== "held")) continue;
     const r = byId.get(t.step);
-    if (!r) { if (!prOpen(mod.dir, t.step)) out.push({ t, why: "gone" }); }
-    else if (r.ticked) out.push({ t, why: "ticked" });
+    if (!r) {
+      if (t.status === "open" && blocking(t.tier)) out.push({ t, why: "blocking" }); // a page checklist's --tier
+      else if (!prOpen(mod.dir, t.step)) out.push({ t, why: "gone" });
+    } else if (r.ticked) out.push({ t, why: "ticked" });
+    else if (t.status === "held") { if (!blocking(r.tier)) out.push({ t, why: "unheld", r }); }
     else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed" });
-    else if ((r.tier || "backlog") !== (t.tier || "backlog")) out.push({ t, why: "tier", r });
+    else if (blocking(r.tier)) out.push({ t, why: "blocking", r });
+    else if (t.tier) out.push({ t, why: "tier", r });
   }
   return out;
 }
@@ -105,7 +116,9 @@ function main() {
       if (!file) continue;
       for (const { t, why, r } of stale(mod, rows(file), q)) {
         if (why === "changed") { console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
-        if (why === "tier") { if (r.tier && r.tier !== "backlog") t.tier = r.tier; else delete t.tier; console.log(`${t.id}: tier ${r.tier || "backlog"} (from the checklist)`); n++; continue; }
+        if (why === "tier") { delete t.tier; console.log(`${t.id}: tier backlog (from the checklist)`); n++; continue; }
+        if (why === "blocking") { t.status = "held"; if (r) t.tier = r.tier; console.log(`${t.id}: held (a [${t.tier}] row blocks a release; it stays on the checklist)`); n++; continue; }
+        if (why === "unheld") { t.status = "open"; delete t.tier; console.log(`${t.id}: open again (its row is backlog now)`); n++; continue; }
         t.status = why === "ticked" ? "done" : "removed";
         console.log(`${t.id}: ${t.status} (row ${why})`);
         n++;
@@ -118,10 +131,11 @@ function main() {
     const file = checklistOf(mod);
     if (!file) { if (!addon) console.log(`${mod.addon.padEnd(28)} no checklist file`); continue; }
     const list = rows(file);
-    const queued = new Set(q.tasks.filter((t) => t.addon === mod.addon && t.status !== "removed").map((t) => t.step));
+    const queued = new Set(q.tasks.filter((t) => t.addon === mod.addon && t.status !== "removed" && t.status !== "held").map((t) => t.step));
     // once a checklist tags tiers, its untagged rows are setup steps (the pipeline, profiles), not tests
     const tiered = list.some((r) => r.tier);
-    const play = list.filter((r) => playable(r) && (!tiered || r.tier));
+    // only the testing backlog is offered: [beta] and [release] rows stay on the release checklist
+    const play = list.filter((r) => playable(r) && (!tiered || r.tier) && !blocking(r.tier));
     const todo = play.filter((r) => !queued.has(r.id));
     const st = stale(mod, list, q);
     if (!addon) {
@@ -130,10 +144,12 @@ function main() {
       continue;
     }
     console.log(`${mod.addon}: ${path.relative(mod.dir, file)}`);
-    for (const r of args.includes("--all") ? list.filter((x) => !x.ticked) : todo) console.log(`  ${r.id.padEnd(12)} ${r.tier && r.tier !== "backlog" ? `[${r.tier}] ` : ""}${r.text}`);
-    for (const { t, why, r } of st) console.log(why === "tier" ? `  tier: ${t.id} is ${t.tier || "backlog"}, its row says ${r.tier || "backlog"} (sync applies it)` : `  stale: ${t.id} (row ${why})`);
+    for (const r of args.includes("--all") ? list.filter((x) => !x.ticked) : todo) console.log(`  ${r.id.padEnd(12)} ${blocking(r.tier) ? `[${r.tier}] ` : ""}${r.text}`);
+    for (const { t, why, r } of st) console.log(why === "tier" ? `  tier: ${t.id} is ${t.tier}, its row says backlog (sync applies it)`
+      : why === "blocking" ? `  blocking: ${t.id} is a [${(r && r.tier) || t.tier}] row, never offered in game (sync holds it)`
+      : why === "unheld" ? `  unheld: ${t.id}'s row is backlog now (sync offers it again)` : `  stale: ${t.id} (row ${why})`);
   }
 }
 
-module.exports = { rows, playable, rowFor, sig, checklistOf, TIERS };
+module.exports = { rows, playable, rowFor, sig, checklistOf, TIERS, blocking, stale };
 if (require.main === module) main();

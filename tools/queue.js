@@ -3,7 +3,7 @@
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
-//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--tier beta|release|backlog] [--expect failed]
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--tier backlog] [--expect failed]
 //   node tools/queue.js add ... --text "Set X, then reload whenever" --check "After a reload, X is still set" //        [--after reload|login|other] [--check-need ...]   two parts: done now, checked after the next reload or login
 //   node tools/queue.js time --addon VendorFlip --step 2.2.3 --mins 5 [--check-mins 1]   change only the estimate
 //   node tools/queue.js list [--addon VendorFlip] [--all]
@@ -17,8 +17,8 @@
 // --mins N: about how many minutes the test takes (decimals fine), shown on its row; --check-mins for a
 // two-part task's check. Without them the game guesses 1 (quick, or a check) or 3. Estimates never make
 // a task new, so its answers and state stay.
-// --tier beta|release|backlog: beta tests come first, then release, then backlog (the default). Without
-// --tier the checklist row's [beta]/[release] tag decides. A tier never makes the task new.
+// --tier backlog: Mod Todo offers only the testing backlog. A [beta] or [release] row (its tag, or --tier)
+// blocks a release, so it stays on the release checklist and add refuses it.
 // --expect failed: the test is to click Failed (say, to try the note box); Failed with a note then counts as a pass.
 const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
 const { sig, rowFor, TIERS } = require("./checklists.js");
@@ -104,7 +104,9 @@ if (cmd === "add") {
   if (row) t.row = sig(row.text); else delete t.row;
   if (o.tier && !TIERS.includes(o.tier)) fail("--tier takes beta, release or backlog");
   const tier = o.tier || (row && row.tier);
-  if (tier && tier !== "backlog") t.tier = tier; else delete t.tier;
+  if (tier === "beta" || tier === "release")
+    fail(`${t.addon}/${t.step} is a [${tier}] row: it blocks a release, so it stays on the release checklist and isn't queued. Once a Beta, promotion or the deadline leaves it unticked, retag it [backlog] and add it then.`);
+  delete t.tier;
   const rev = revOf(t);
   // a changed task is a new task: fresh answers, and only journal entries from now on prove it
   if (t.rev !== rev || t.status !== "open") { t.rev = rev; t.added = now(); t.status = "open"; }

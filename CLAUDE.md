@@ -23,17 +23,17 @@ Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline
 
 ## Queueing tests from another addon's session
 
-Each mod's release checklist (`TESTING.md`, `docs/release-checklist.md` or `docs/RELEASE.md` in its repo) is the source of truth. `node ~/code/ModTodo/tools/checklists.js` shows, per mod, the playable rows not yet queued and queued tasks gone stale; `--addon <Folder>` lists that mod's rows; `checklists.js sync` closes tasks whose row was ticked or removed. A row that isn't a play test (setup, a gate, a second player) gets `queue.js skip --addon <Folder> --step <id> --why "<reason>"` so it stops being offered. When a unit of work adds rows, queue the ones that can be tried while playing:
+Each mod's release checklist (`TESTING.md`, `docs/release-checklist.md` or `docs/RELEASE.md` in its repo) is the source of truth. `node ~/code/ModTodo/tools/checklists.js` shows, per mod, the playable rows not yet queued and queued tasks gone stale; `--addon <Folder>` lists that mod's rows; `checklists.js sync` closes tasks whose row was ticked or removed. A row that isn't a play test (setup, a gate, a second player) gets `queue.js skip --addon <Folder> --step <id> --why "<reason>"` so it stops being offered. When a unit of work adds `[backlog]` rows, queue the ones that can be tried while playing:
 
 ```bash
 node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "<what to try, one sentence>" \
-  [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>] [--mins N] [--quick] [--tier beta|release|backlog]
+  [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>] [--mins N] [--quick] [--tier backlog]
 ```
 
 - `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
 - **A row that needs a reload, relog or another character to check:** split it with `--check "<what to check>" [--after reload|login|other]` (`other` = a different character; `--check-need` for the check's own needs). Part 1 is offered as usual with **Done**; part 2 comes first (P0) at the next reload or login that fits, so the user never has to reload on purpose.
 - `--mins N`: about how many minutes the test takes, shown on its row (`--check-mins` for a two-part task's check). Without it the game guesses 3, or 1 for `--quick` and checks. `queue.js time --addon <Folder> --step <id> --mins N` changes only the estimate (the task keeps its answers).
-- **Tiers:** `beta` is the bar for a Beta, `release` the bar for promoting it to Release, and `backlog` (the default) never blocks. Better than `--tier`: tag the checklist row `[beta]` or `[release]`. `add` reads the tag, and `checklists.js sync` brings tag changes to queued tasks without making them new. Use `--tier` for page checklists, which these tools can't read.
+- **Only the testing backlog is queued:** `[beta]` and `[release]` rows block a release, so they stay on its checklist and are never queued (`add` refuses them, whether from the row's tag or `--tier`). Once a Beta, a promotion or the 7-day deadline leaves one unticked, the mod's session retags it `[backlog]` and queues it. `checklists.js` lists only backlog rows as not yet queued; `sync` holds a queued `[beta]`/`[release]` task (status `held`, answers kept, never offered in game) and opens it again once its row is `[backlog]`. `--tier backlog` is for page checklists, which these tools can't read.
 - `--quick` for a test that takes under a minute: the login popup (up to two tests) offers those first.
 - `node ~/code/ModTodo/tools/queue.js needs` lists the needs. Rows that only work at a test-pass setup (clean install, profiles) don't belong here.
 - The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.

@@ -13,7 +13,19 @@ local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes b
 
 ns.ANSWERS = { started = "Done (part 1)", did = "Did it", passed = "Passed", but = "Passed, but", failed = "Failed", wrong = "Wrong scenario", bad = "Bad time" }
 
-function ns.Tasks() return (ModTodoTasks and ModTodoTasks.tasks) or {} end
+-- Only the testing backlog is offered: a [beta] or [release] task blocks a release and stays on its
+-- checklist (an older Tasks.lua may still hold one; its answers are kept for when it's retagged backlog).
+local shown, from
+function ns.Tasks()
+    local all = (ModTodoTasks and ModTodoTasks.tasks) or {}
+    if from ~= all or not shown or #shown + (shown.held or 0) ~= #all then
+        shown, from = { held = 0 }, all
+        for _, t in ipairs(all) do
+            if t.tier == "beta" or t.tier == "release" then shown.held = shown.held + 1 else shown[#shown + 1] = t end
+        end
+    end
+    return shown
+end
 
 -- A task's state. A new revision of the task (its text or needs changed) starts fresh.
 function ns.State(task)
