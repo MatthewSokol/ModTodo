@@ -23,6 +23,7 @@ local WINDOWS = {
 }
 local UNSEEN_MAX = 10 * 60
 ns.openFrames = {} -- kind -> { at = GetTime() when opened, seen = its window was shown }
+ns.frameUsed = {} -- kind -> GetTime() it last opened (for "mods in use")
 ns.onFrameOpened = {} -- fn(kind), added by the scheduler
 local function Shown(kind)
     for _, name in ipairs(WINDOWS[kind] or {}) do
@@ -40,6 +41,7 @@ end
 for kind, ev in pairs(FRAMES) do
     ns.On(ev[1], function()
         ns.openFrames[kind] = { at = GetTime(), seen = Shown(kind) }
+        ns.frameUsed[kind] = GetTime()
         for _, fn in ipairs(ns.onFrameOpened) do fn(kind) end
     end)
     ns.On(ev[2], function() ns.openFrames[kind] = nil end)

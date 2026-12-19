@@ -128,3 +128,17 @@ test("a rare scenario comes first, says so, and still pops up where you're usual
   g.lua(`NS.Answer(NS.popup.tasks[1], "bad", nil, "questing")`);
   assert.ok(Number(g.lua(`return NS.State(ModTodoTasks.tasks[2]).snoozeUntil - time()`)) <= 600, "Bad time on a rare chance waits 10 minutes");
 });
+
+test("a mod you're using right now (its window, or its test journal) lifts its tests for 10 minutes", () => {
+  const g = game();
+  g.lua(`ModTodoTasks.tasks[1].needs = { frame = "mail" }; ModTodoTasks.tasks[1].proof = nil
+    ModTodoTasks.tasks[2].proof = { sv = "AddonBDB", step = "x" }`);
+  assert.strictEqual(g.lua(`return tostring(NS.InUse("AddonA")) .. " " .. tostring(NS.InUse("AddonB"))`), "false false");
+  g.lua(`fire("MAIL_SHOW"); fire("MAIL_CLOSED")`);
+  assert.strictEqual(g.lua(`return tostring(NS.InUse("AddonA"))`), "true", "you just used the mailbox");
+  g.lua(`wow.now = wow.now + 601`);
+  assert.strictEqual(g.lua(`return tostring(NS.InUse("AddonA"))`), "false");
+  g.lua(`AddonBDB = { journal = { { t = time() - 60, step = "trade" } } }`);
+  assert.strictEqual(g.lua(`return tostring(NS.InUse("AddonB"))`), "true", "its journal wrote a minute ago");
+  assert.ok(Number(g.lua(`return NS.AddonWeight("AddonB") - NS.AddonWeight("AddonA")`)) >= 2);
+});

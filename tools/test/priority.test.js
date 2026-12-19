@@ -75,6 +75,7 @@ test("every mod you ordered lifts its tests: below the top three your order stil
   // urgent beats even the top mod's vendor test, and the next mod takes the first slot's lift
   g.lua(`NS.SetUrgent("M5")`);
   assert.match(g.lua(`return ids()`), /^M5\/v,M5\/a,M1\/v,M2\/v,M3\/v,M4\/v,M6\/v/);
+  g.lua(`wipe(NS.frameUsed)`); // (every mod here has a vendor test, so the open vendor lifted them all)
   assert.strictEqual(g.lua(`return NS.AddonWeight("M1") .. " " .. NS.AddonWeight("M2") .. " " .. (NS.AddonWeight("M4") < 1 and "small" or "big")`), "4 3 small");
 });
 

@@ -13,6 +13,7 @@ local SHORT_FOR = 60 * 60   -- "not enough time": quick tests only for this long
 -- Rare scenarios: a test queued --rare, or one that fit under 3% of the minutes it was checked over 2 hours
 -- of play or more, comes first when it fits, even where you're usually busy, and Bad time waits only 10 minutes.
 local RARE_WEIGHT, RARE_MIN, RARE_FIT = 10, 120, 0.03
+local IN_USE_WEIGHT, IN_USE_FOR = 2, 10 * 60 -- a mod you're using lifts its tests this much, for this long
 local MAX_BATCH = 5
 local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes back if it's this recent
 
@@ -173,9 +174,32 @@ end
 
 -- How much a mod's place lifts its tests when picking a batch: your order (or Urgent), plus how long its
 -- unreleased features have waited (ns.StaleWeight, from the feature list).
+-- A mod you're using right now lifts its tests too, so the test matches what you're doing.
 local OrderWeight
 function ns.AddonWeight(addon)
-    return OrderWeight(addon) + (ns.StaleWeight and ns.StaleWeight(addon) or 0)
+    return OrderWeight(addon) + (ns.StaleWeight and ns.StaleWeight(addon) or 0) + (ns.InUse(addon) and IN_USE_WEIGHT or 0)
+end
+
+-- In use: one of its tests' windows opened in the last 10 minutes, or its test journal (the
+-- SavedVariables its tests' proofs name) wrote an entry in the last 10 minutes.
+function ns.InUse(addon)
+    if not addon then return false end
+    for _, task in ipairs(ns.Tasks()) do
+        if task.addon == addon then
+            local f = ns.TaskNeeds(task).frame
+            if f then
+                for kind in tostring(f):lower():gmatch("[^,%s]+") do
+                    local at = ns.frameUsed and ns.frameUsed[kind]
+                    if at and GetTime() - at < IN_USE_FOR then return true end
+                end
+            end
+            local db = task.proof and task.proof.sv and _G[task.proof.sv]
+            local j = type(db) == "table" and db.journal
+            local e = type(j) == "table" and j[#j]
+            if type(e) == "table" and time() - (e.t or 0) < IN_USE_FOR then return true end
+        end
+    end
+    return false
 end
 OrderWeight = function(addon)
     local p = Prio()
