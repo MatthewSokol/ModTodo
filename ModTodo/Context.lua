@@ -52,6 +52,58 @@ ns.On("PLAYER_REGEN_DISABLED", function() ns.inCombat = true end)
 ns.On("PLAYER_REGEN_ENABLED", function() ns.inCombat = false; ns.lastCombatEnd = GetTime() end)
 ns.loginTime = GetTime()
 
+-- ---- when, who with, and what you're up to (for learning when tests are welcome) ----
+-- Part of the day by the local clock: night (22-5), morning (5-12), afternoon (12-17), evening (17-22).
+function ns.DayPart(hour)
+    if hour >= 5 and hour < 12 then return "morning" end
+    if hour >= 12 and hour < 17 then return "afternoon" end
+    if hour >= 17 and hour < 22 then return "evening" end
+    return "night"
+end
+-- Who you're grouped with, as counts only (never names): "solo", "friends" (any friend or guildie
+-- along) or "pug" (strangers only).
+function ns.Company()
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    if not IsInGroup() or n == 0 then return "solo", 0, 0 end
+    local prefix = IsInRaid() and "raid" or "party"
+    local guild, friends = 0, 0
+    for i = 1, IsInRaid() and n or (n - 1) do
+        local unit = prefix .. i
+        if UnitExists(unit) and not (UnitIsUnit and UnitIsUnit(unit, "player")) then
+            if UnitIsInMyGuild and UnitIsInMyGuild(unit) then guild = guild + 1 end
+            local guid = UnitGUID(unit)
+            local friend = guid and C_FriendList and C_FriendList.IsFriend and C_FriendList.IsFriend(guid)
+            if not friend and guid and C_BattleNet and C_BattleNet.GetAccountInfoByGUID then
+                friend = C_BattleNet.GetAccountInfoByGUID(guid) ~= nil
+            end
+            if friend then friends = friends + 1 end
+        end
+    end
+    return (guild + friends > 0) and "friends" or "pug", guild, friends
+end
+-- What you've been doing lately, from the game's own events: "dungeon" (in a dungeon or raid, or listed
+-- in the group finder), "questing" (quests taken, progressed or turned in), "farming" (looting again
+-- and again), or nil.
+local RECENT = 5 * 60
+local questAt, loots = -RECENT, {}
+for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_WATCH_UPDATE", "QUEST_COMPLETE" }) do
+    ns.On(ev, function() questAt = GetTime() end)
+end
+ns.On("LOOT_OPENED", function()
+    loots[#loots + 1] = GetTime()
+    while #loots > 0 and GetTime() - loots[1] > RECENT do table.remove(loots, 1) end
+end)
+function ns.Doing()
+    local inInstance, kind = IsInInstance()
+    if inInstance and (kind == "party" or kind == "raid") then return "dungeon" end
+    local listed = C_LFGList and C_LFGList.HasActiveEntryInfo and select(2, pcall(C_LFGList.HasActiveEntryInfo))
+    if listed == true then return "dungeon" end
+    if GetTime() - questAt < RECENT then return "questing" end
+    local n = 0
+    for _, t in ipairs(loots) do if GetTime() - t < RECENT then n = n + 1 end end
+    if n >= 4 then return "farming" end
+end
+
 local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
 local function Known(id)
@@ -66,7 +118,11 @@ function ns.Snapshot(trigger)
     for k in pairs(ns.openFrames) do frames[#frames + 1] = k end
     table.sort(frames)
     local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local hour, wday = tonumber(date("%H")) or 12, tonumber(date("%w")) or 3
+    local company, guildies, friends = ns.Company()
     return {
+        hour = hour, part = ns.DayPart(hour), weekend = (wday == 0 or wday == 6),
+        company = company, guildies = guildies, friends = friends, doing = ns.Doing(),
         class = select(2, UnitClass("player")),
         level = UnitLevel("player"),
         faction = UnitFactionGroup("player"),

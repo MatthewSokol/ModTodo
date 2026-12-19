@@ -67,7 +67,21 @@ C_Map = { GetBestMapForUnit = function() return wow.mapID end }
 function GetTime() return wow.now end
 function time() return wow.epoch + wow.now end
 -- the hour is fixed at 9 AM (before the daily priority question) unless a test sets wow.hour
-function date(fmt, t) if fmt == "%H" then return string.format("%02d", wow.hour or 9) end return os.date(fmt, t) end
+function date(fmt, t)
+    if fmt == "%H" then return string.format("%02d", wow.hour or 9) end
+    if fmt == "%w" then return tostring(wow.wday or 3) end
+    return os.date(fmt, t)
+end
+-- the group: wow.mates = { { guild = true }, { friend = true }, {} } (party1, party2, ...)
+function GetNumGroupMembers() return wow.mates and (#wow.mates + 1) or 0 end
+function UnitExists(unit) local i = tonumber(unit:match("%d+$") or ""); return wow.mates ~= nil and i ~= nil and wow.mates[i] ~= nil end
+function UnitIsInMyGuild(unit) local i = tonumber(unit:match("%d+$") or ""); return i and wow.mates and wow.mates[i] and wow.mates[i].guild or false end
+function UnitGUID(unit)
+    local i = unit and tonumber(unit:match("%d+$") or "")
+    if i then return "Player-1-mate" .. i end
+    return wow.guid or "Player-1-00000001"
+end
+C_FriendList = { IsFriend = function(guid) local i = tonumber(guid:match("mate(%d+)$") or ""); return i and wow.mates and wow.mates[i] and wow.mates[i].friend or false end }
 function UnitClass() return "Mage", wow.class end
 function UnitLevel() return wow.level end
 function UnitFactionGroup() return wow.faction end
@@ -81,7 +95,6 @@ function IsResting() return wow.resting end
 function IsInInstance() return wow.instance ~= "none", wow.instance end
 function IsInRaid() return wow.raid end
 function IsInGroup() return wow.group or wow.raid end
-function GetNumGroupMembers() return 0 end
 function IsMounted() return wow.mounted end
 function GetItemCount(id) return wow.items[id] or 0 end
 function IsPlayerSpell(id) return wow.spells[id] or false end
@@ -105,7 +118,6 @@ function CloseDropDownMenus() end
 function UnitCastingInfo() return wow.cast end
 function UnitChannelInfo() return wow.channel end
 function GetWeaponEnchantInfo() return wow.lure or false end
-function UnitGUID() return wow.guid or "Player-1-00000001" end
 function GetBuildInfo() return "1.15.0", "1", "Nov 1 2025", wow.iface or 16001 end
 function LoggingChat(on) if on ~= nil then wow.chatlog = on and true or false end return wow.chatlog or false end
 function GetSpellInfo(id) if id == 7620 then return "Fishing" end end
