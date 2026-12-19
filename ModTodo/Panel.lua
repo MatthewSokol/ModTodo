@@ -27,8 +27,9 @@ local DONE_TEXT = {
 local function Touch() lastTouch = GetTime() end
 
 -- The title says why it popped up now.
-function ns.PanelTitle(trigger, n)
+function ns.PanelTitle(trigger, n, rare)
     local s = n == 1 and "" or "s"
+    if rare then return string.format("|cffff8800Rare chance:|r %d test%s that need%s right now", n, s, n == 1 and "s" or "") end
     if trigger == "login" then return string.format("Welcome back: %d quick test%s", n, s) end
     if trigger == "timer" then return string.format("Some downtime? %d test%s to try", n, s) end
     if trigger == "check" then return string.format("Ready to check: %d test%s from before", n, s) end
@@ -189,7 +190,8 @@ function Layout()
         local part = ns.Part(task)
         r.head:SetText((task.addon or "?") .. " " .. (task.step or task.id)
             .. (part == "a" and "  |cffffcc00SETUP|r (1 of 2)" or part == "b" and "  |cff66ccffVALIDATION|r (2 of 2)" or "")
-            .. "  |cffaaaaaa" .. ns.MinutesText(ns.Minutes(task)) .. "|r")
+            .. "  |cffaaaaaa" .. ns.MinutesText(ns.Minutes(task)) .. "|r"
+            .. (ns.IsRare(task) and "  |cffff8800RARE CHANCE|r" or ""))
         r.text:SetText(ns.TaskText(task) or "")
         local h = 12 + 2 + r.text:GetStringHeight()
         if answer then
@@ -207,10 +209,11 @@ function Layout()
             r.text:SetAlpha(1)
             local needs = ns.DescribeNeeds(task)
             local auto = task.proof ~= nil and part ~= "a" -- the journal proves the check, part 2
-            r.needs:SetText((needs ~= "" and ("needs " .. needs) or "any time") .. (auto and "  -  confirms itself" or "")
+            r.needs:SetText((ns.IsRare(task) and "|cffff8800This scenario rarely comes up: please try it now.|r " or "")
+                .. (needs ~= "" and ("needs " .. needs) or "any time") .. (auto and "  -  confirms itself" or "")
                 .. (part == "a" and ("  -  then check: " .. ns.WaitText(task)) or ""))
             r.needs:Show()
-            h = h + 2 + 12 + 6
+            h = h + 2 + math.max(12, r.needs:GetStringHeight()) + 6
             r.buttons.but:SetText(auto and "Did it, but..." or "Passed, but...")
             for key, b in pairs(r.buttons) do
                 local show = true
@@ -235,7 +238,7 @@ function Layout()
     for i = #p.tasks + 1, #rows do rows[i]:Hide() end
     local mins = 0
     for _, task in ipairs(p.tasks) do if not p.answers[task.id] then mins = mins + ns.Minutes(task) end end
-    title:SetText(open == 0 and "Mod Todo: all done, thanks!" or (ns.PanelTitle(p.trigger, open) .. "  |cffaaaaaa" .. ns.MinutesText(mins) .. "|r"))
+    title:SetText(open == 0 and "Mod Todo: all done, thanks!" or (ns.PanelTitle(p.trigger, open, p.rare) .. "  |cffaaaaaa" .. ns.MinutesText(mins) .. "|r"))
     panel:SetHeight(-y + PAD - 6)
 end
 

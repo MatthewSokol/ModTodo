@@ -10,6 +10,9 @@ local BAD_NUDGE, BAD_NUDGE_MAX = 1, 3 -- lowers its rank a little each time (at 
 local BAD_PAUSE = 10 * 60   -- and no other test pops up on its own for this long: you're likely busy
 local EXTERNAL_PAUSE = 60 * 60 -- (an hour when you're busy testing or developing something else)
 local SHORT_FOR = 60 * 60   -- "not enough time": quick tests only for this long
+-- Rare scenarios: a test queued --rare, or one that fit under 3% of the minutes it was checked over 2 hours
+-- of play or more, comes first when it fits, even where you're usually busy, and Bad time waits only 10 minutes.
+local RARE_WEIGHT, RARE_MIN, RARE_FIT = 10, 120, 0.03
 local MAX_BATCH = 5
 local RESTORE_MAX = 30 * 60 -- a popup left open over a /reload or relog comes back if it's this recent
 
@@ -191,6 +194,23 @@ OrderWeight = function(addon)
     return 0
 end
 
+-- How rarely does the task's scenario come up? Checked once a minute (situational and --rare tasks).
+function ns.SampleRarity()
+    local ctx = ns.Snapshot("sample")
+    for _, task in ipairs(ns.Tasks()) do
+        local s = ns.State(task)
+        if not s.status and (task.rare or ns.IsSituational(task)) then
+            s.samples = (s.samples or 0) + 1
+            if ns.Fits(task, ctx) then s.fits = (s.fits or 0) + 1 end
+        end
+    end
+end
+function ns.IsRare(task)
+    if task.rare then return true end
+    local s = ns.State(task)
+    return (s.samples or 0) >= RARE_MIN and (s.fits or 0) / s.samples < RARE_FIT
+end
+
 -- Tasks that fit this moment, best first: situational fits plus the mod's priority, then least offered,
 -- then oldest.
 function ns.Candidates(ctx, filter)
@@ -203,8 +223,9 @@ function ns.Candidates(ctx, filter)
             if fits then
                 local p0 = ns.Part(task) == "b" and P0_WEIGHT or 0 -- a check whose doing is done comes first
                 local s = ns.State(task)
-                local nudge = math.min(BAD_NUDGE_MAX, (s.bad or 0) * BAD_NUDGE) -- you said Bad time to it
-                list[#list + 1] = { task = task, rank = rank + weight[a] + p0 - nudge, shown = s.shown }
+                local rare = ns.IsRare(task)
+                local nudge = rare and 0 or math.min(BAD_NUDGE_MAX, (s.bad or 0) * BAD_NUDGE) -- you said Bad time to it
+                list[#list + 1] = { task = task, rank = rank + weight[a] + p0 - nudge + (rare and RARE_WEIGHT or 0), shown = s.shown, rare = rare }
             end
         end
     end
@@ -299,7 +320,7 @@ function ns.Answer(task, answer, note, reason)
     elseif answer == "wrong" then
         s.wrongSig = ns.Signature(ctx); Record(task, "wrong", note)
     elseif answer == "bad" then
-        s.snoozeUntil, s.bad = time() + SNOOZE_BAD, (s.bad or 0) + 1
+        s.snoozeUntil, s.bad = time() + (ns.IsRare(task) and BAD_PAUSE or SNOOZE_BAD), (s.bad or 0) + 1
         ns.quietUntil = GetTime() + (reason == "external" and EXTERNAL_PAUSE or BAD_PAUSE) -- (popups you ask for don't wait)
         if reason == "short" then ns.shortUntil = GetTime() + SHORT_FOR end
         Record(task, "bad", note, { reason = reason })
@@ -396,13 +417,12 @@ function ns.Pop(trigger, filter, opts)
     -- a moment where you've mostly said Bad time waits (popups you ask for, checks and light ones don't)
     local busy, why = false, nil
     if not opts.noLearn and ns.BadNow then busy, why = ns.BadNow(trigger, bucket, ctx) end
-    if busy then
-        ns.Log("verbose", "not now: you're usually busy then (" .. tostring(why) .. ")")
-        return false
-    end
-    if trigger ~= "manual" and ns.ShortOnTime and ns.ShortOnTime(ctx) then -- short on time: quick tests only
-        local inner = filter
-        filter = function(task) return ns.Minutes(task) <= 1 and (not inner or inner(task)) end
+    local inner = filter
+    if busy then -- only a rare chance is worth it then
+        ns.Log("verbose", "not now: you're usually busy then (" .. tostring(why) .. "), rare chances only")
+        filter = function(task) return ns.IsRare(task) and (not inner or inner(task)) end
+    elseif trigger ~= "manual" and ns.ShortOnTime and ns.ShortOnTime(ctx) then -- short on time: quick tests only
+        filter = function(task) return (ns.Minutes(task) <= 1 or ns.IsRare(task)) and (not inner or inner(task)) end
     end
     local list = ns.Candidates(ctx, filter)
     if #list == 0 then return false end
@@ -412,14 +432,15 @@ function ns.Pop(trigger, filter, opts)
         for _, c in ipairs(rest) do quick[#quick + 1] = c end
         list = quick
     end
-    local picked = {}
+    local picked, rare = {}, false
     for i = 1, math.min(ns.BatchSize(bucket), opts.max or 5, #list) do
         local task = list[i].task
+        rare = rare or list[i].rare
         local s = ns.State(task)
         s.shown, s.lastShown = s.shown + 1, time()
         picked[#picked + 1] = task
     end
-    ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {}, reasons = {}, ctx = ctx, noLearn = opts.noLearn }
+    ns.popup = { tasks = picked, trigger = trigger, bucket = bucket, shownAt = GetTime(), answered = 0, answers = {}, reasons = {}, ctx = ctx, rare = rare, noLearn = opts.noLearn }
     -- remembered, so a test that asks for a /reload can still be answered after it
     local ids = {}
     for _, task in ipairs(picked) do ids[#ids + 1] = task.id end

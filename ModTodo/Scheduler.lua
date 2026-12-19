@@ -11,6 +11,7 @@ local LOGIN_WINDOW = 10 * 60 -- and gives up if no quiet moment comes this soon
 local LOGIN_TESTS = 2        -- at most this many tests at login
 local RETRY = 10 * 60        -- a timed popup with nothing that fits tries again this much later
 local REOFFER = 30 * 60      -- a situational task offered and left alone waits this long
+local REOFFER_RARE = 10 * 60 -- (a rare chance, only this long)
 
 -- What you're doing with your hands: "busy" (don't interrupt), "semi" (a light interruption is fine) or nil,
 -- and a word for it. Plain fishing is downtime; fishing with a lure on the pole is focused fishing.
@@ -57,13 +58,14 @@ end
 -- Situational tasks that fit now and haven't been offered lately.
 local function FreshSituational(task)
     local s = ns.State(task)
-    return ns.IsSituational(task) and time() - (s.lastShown or 0) > REOFFER
+    return (ns.IsSituational(task) or task.rare) and time() - (s.lastShown or 0) > (ns.IsRare(task) and REOFFER_RARE or REOFFER)
 end
 
 function ns.Tick()
     if not ns.loaded then return end
     ns.ticks = (ns.ticks or 0) + 1
     if ns.ticks % 3 == 0 then ns.WatchProofs() end
+    if ns.ticks % 6 == 0 then ns.SampleRarity() end
     if ns.popup then
         if ns.PanelResume then ns.PanelResume() end -- back after combat, once things are quiet
         return
