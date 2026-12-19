@@ -113,3 +113,18 @@ test("the Bad time button drops down the reasons; a pick answers with it, Other 
   g.lua(`local e = NS.panelRows[2].edit; e:SetText("raid night"); e.scripts.OnEnterPressed(e)`);
   assert.strictEqual(g.lua(`local r = ModTodoDB.results; return r[#r].reason .. ": " .. r[#r].note`), "other: raid night");
 });
+
+test("a rare scenario comes first, says so, and still pops up where you're usually busy", () => {
+  const g = game();
+  g.lua(`ModTodoTasks.tasks[2].needs = { zone = "Stormwind" }`);
+  g.lua(`for i = 1, 120 do wow.zone = (i % 50 == 0) and "Stormwind City" or "Elwynn Forest"; NS.SampleRarity() end; wow.zone = "Stormwind City"`);
+  assert.strictEqual(g.lua(`return tostring(NS.IsRare(ModTodoTasks.tasks[2])) .. " " .. tostring(NS.IsRare(ModTodoTasks.tasks[1]))`), "true false");
+  for (let i = 0; i < 3; i++) badWith(g, "work");
+  g.lua(`for _, t in ipairs(NS.Tasks()) do local s = NS.State(t); s.bad = nil; s.snoozeUntil = nil end`);
+  assert.strictEqual(g.lua(`NS.Pop("timer"); local ids = {}; for _, t in ipairs(NS.popup.tasks) do ids[#ids + 1] = t.id end; return table.concat(ids, " ")`),
+    "B/1", "busy then: the rare chance only");
+  assert.match(g.lua(`return NS.PanelTitleText()`), /Rare chance/);
+  assert.match(g.lua(`return NS.panelRows[1].head:GetText()`), /RARE CHANCE/);
+  g.lua(`NS.Answer(NS.popup.tasks[1], "bad", nil, "questing")`);
+  assert.ok(Number(g.lua(`return NS.State(ModTodoTasks.tasks[2]).snoozeUntil - time()`)) <= 600, "Bad time on a rare chance waits 10 minutes");
+});

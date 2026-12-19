@@ -3,7 +3,7 @@
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
-//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--tier backlog] [--expect failed]
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--rare] [--tier backlog] [--expect failed]
 //   node tools/queue.js add ... --text "Set X, then reload whenever" --check "After a reload, X is still set" //        [--after reload|login|other] [--check-need ...]   two parts: done now, checked after the next reload or login
 //   node tools/queue.js time --addon VendorFlip --step 2.2.3 --mins 5 [--check-mins 1]   change only the estimate
 //   node tools/queue.js list [--addon VendorFlip] [--all]
@@ -14,6 +14,10 @@
 // --proof names the addon's SavedVariables table and the test-journal step id that proves the step;
 // with it the panel offers "Did it" and the journal can close the task by itself. Without it: "Passed".
 // --quick marks a test that takes under a minute: the login popup offers those first.
+// --rare marks a test whose scenario rarely comes up (a zone, an instance, a trainer, a class or level
+// seldom played): when it fits, the game offers it first and says it's a rare chance. Write it as the
+// simplest, least disruptive steps (one short action, no setup or travel); add warns when it looks long.
+// The game also learns on its own which tests rarely fit.
 // --mins N: about how many minutes the test takes (decimals fine), shown on its row; --check-mins for a
 // two-part task's check. Without them the game guesses 1 (quick, or a check) or 3. Estimates never make
 // a task new, so its answers and state stay.
@@ -29,7 +33,7 @@ function parse(argv) {
     const a = argv[i];
     if (!a.startsWith("--")) { o._.push(a); continue; }
     const k = a.slice(2);
-    if (k === "all" || k === "no-sync" || k === "quick") { o[k] = true; continue; }
+    if (k === "all" || k === "no-sync" || k === "quick" || k === "rare") { o[k] = true; continue; }
     const v = argv[++i];
     if (v === undefined) fail(`--${k} needs a value`);
     if (k === "need" || k === "check-need") o[k].push(v); else o[k] = v;
@@ -37,6 +41,8 @@ function parse(argv) {
   return o;
 }
 function fail(msg) { console.error(msg); process.exit(2); }
+const sentences = (s) => (String(s).match(/[.!?](\s|$)/g) || []).length || 1;
+const rareTooLong = (s) => String(s).length > 160 || sentences(s) > 2;
 // --mins / --check-mins: a positive number of minutes. keep: leave the other one as it was.
 function setMins(t, o, keep) {
   for (const [k, f] of [["mins", "mins"], ["check-mins", "checkMins"]]) {
@@ -88,6 +94,11 @@ if (cmd === "add") {
   } else delete t.proof;
   if (o.priority) t.priority = Number(o.priority); else delete t.priority;
   if (o.quick) t.quick = true; else delete t.quick;
+  if (o.rare) t.rare = true; else delete t.rare;
+  if (o.rare && rareTooLong(o.text)) {
+    console.warn(`warning: ${o.addon}/${o.step} is a rare scenario, but its text looks long (${o.text.length} chars, ${sentences(o.text)} sentences).` +
+      " Cut it to the simplest, least disruptive steps: one short action, no setup or travel; move the rest to a --check or another row.");
+  }
   setMins(t, o);
   if (o.expect && o.expect !== "failed") fail("--expect takes only: failed");
   if (o.expect) t.expect = o.expect; else delete t.expect;
@@ -138,7 +149,7 @@ if (cmd === "add") {
   const rows = q.tasks.filter((t) => (!o.addon || t.addon === o.addon) && (o.all || t.status === "open"));
   for (const t of rows) {
     const needs = Object.entries(t.needs || {}).map(([k, v]) => (v === true ? k : `${k}=${v}`)).join(" ");
-    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.tier ? `${t.tier} ` : ""}${t.mins ? `${t.mins}m ` : ""}${t.quick ? "quick " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
+    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.tier ? `${t.tier} ` : ""}${t.mins ? `${t.mins}m ` : ""}${t.quick ? "quick " : ""}${t.rare ? "RARE " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
   }
   console.log(`${rows.length} task${rows.length === 1 ? "" : "s"}`);
 } else if (cmd === "needs") {

@@ -243,3 +243,17 @@ test("sync holds a page checklist's --tier beta task and leaves its other tasks 
   assert.match(s, /AddonP\/1: held/);
   assert.doesNotMatch(s, /AddonP\/2/);
 });
+
+test("queue add --rare: written to Tasks.lua, kept apart from the revision, and a long text gets a warning", () => {
+  const { spawnSync } = require("child_process");
+  const add = (...a) => spawnSync(process.execPath, [path.join(TOOLS, "queue.js"), "add", "--addon", "AddonA", "--step", "2.5", ...a], { env, encoding: "utf8" });
+  add("--text", "Open the trainer.", "--need", "frame=trainer");
+  const rev = () => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.5").rev;
+  const r1 = rev();
+  const ok = add("--text", "Open the trainer.", "--need", "frame=trainer", "--rare");
+  assert.doesNotMatch(ok.stderr, /warning/);
+  assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /step = "2\.5".*rare = true/);
+  assert.strictEqual(rev(), r1, "marking it rare keeps its answers");
+  const long = add("--text", "Travel to the trainer. Learn a spell. Then open your spellbook. Check the new rank.", "--need", "frame=trainer", "--rare");
+  assert.match(long.stderr, /rare scenario, but its text looks long .*simplest, least disruptive/);
+});
