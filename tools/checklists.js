@@ -96,8 +96,8 @@ function stale(mod, list, q) {
       else if (!prOpen(mod.dir, t.step)) out.push({ t, why: "gone" });
     } else if (r.ticked) out.push({ t, why: "ticked" });
     else if (t.status === "held") { if (!blocking(r.tier)) out.push({ t, why: "unheld", r }); }
+    else if (blocking(r.tier)) out.push({ t, why: "blocking", r }); // held first: a reworded [beta] row is still not offered
     else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed" });
-    else if (blocking(r.tier)) out.push({ t, why: "blocking", r });
     else if (t.tier) out.push({ t, why: "tier", r });
   }
   return out;
