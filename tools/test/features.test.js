@@ -93,3 +93,32 @@ test("backlog: unticked and numbered items, any section but Done, with wrapped l
     { title: "CI tweak", headRefName: "chore/ci", createdAt: "2026-12-04T10:00:00Z" }]);
   assert.deepStrictEqual(dev.map((d) => [d.name, d.status]), [["Ledger tab", "indev"]]);
 });
+
+test("the changelog and backlog come from origin's default branch, not a checkout left on a feature branch", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "modtodo-features-"));
+  try {
+    const env = { ...process.env, GIT_AUTHOR_DATE: "2026-11-01T00:00:00Z", GIT_COMMITTER_DATE: "2026-11-01T00:00:00Z" };
+    const run = (cwd, ...a) => execFileSync("git", a, { cwd, env, stdio: "ignore" });
+    const dir = path.join(root, "work"), bare = path.join(root, "origin.git");
+    fs.mkdirSync(dir);
+    run(dir, "init", "-q", "-b", "main");
+    fs.writeFileSync(path.join(dir, "CHANGELOG.md"), "# Changelog\n\n## [Unreleased]\n\n### Added\n- **Ledger:** a tab.\n");
+    fs.writeFileSync(path.join(dir, "BACKLOG.md"), "# Backlog\n\n## Next\n- [ ] **Old idea:** one.\n");
+    run(dir, "add", "."); run(dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c");
+    run(dir, "switch", "-q", "-c", "feature/x");
+    // main moves on through another checkout: the release is cut there and pushed
+    run(root, "clone", "-q", "--bare", dir, bare);
+    run(bare, "symbolic-ref", "HEAD", "refs/heads/main"); // GitHub's default branch
+    run(dir, "remote", "add", "origin", bare);
+    const other = path.join(root, "other");
+    run(root, "clone", "-q", "-b", "main", bare, other);
+    fs.writeFileSync(path.join(other, "CHANGELOG.md"), "# Changelog\n\n## [Unreleased]\n\n## [1.1.0]\n\n### Added\n- **Ledger:** a tab.\n");
+    fs.writeFileSync(path.join(other, "BACKLOG.md"), "# Backlog\n\n## Next\n- [x] **Old idea:** one.\n- [ ] **New idea:** two.\n");
+    run(other, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "release"); run(other, "push", "-q", "origin", "main");
+    const rels = [{ tagName: "v1.1.0", isPrerelease: true, publishedAt: "2026-12-01T10:00:00Z" }];
+    const mod = { addon: "A", title: "Addon", dir };
+    assert.deepStrictEqual(featuresOf(mod, rels).map((f) => [f.name, f.status, f.ver]), [["Ledger", "beta", "1.1.0"]]);
+    const { backlogOf } = require("../features.js");
+    assert.deepStrictEqual(backlogOf(mod).map((b) => b.name), ["New idea"]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

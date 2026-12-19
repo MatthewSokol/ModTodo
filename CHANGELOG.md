@@ -24,6 +24,7 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 - **Your mod order counts all the way down:** the top three mods' tests get a stronger lift, every other mod you ordered a small one (so a vendor offers your #5's vendor tests before your #12's), and an Urgent mod now beats even your top mod's test for the window you opened.
 
 ### Fixed
+- **Feature list reads the released changelog:** `features.js` reads each mod's CHANGELOG.md and BACKLOG.md from origin's default branch, so a checkout left on a feature branch no longer hides a release.
 - **Candidate builds count toward the Beta:** a build installed right after a release is stamped `candidate/vX.Y.Z` (the release commit carries that tag and `vX.Y.Z`, and git describe names the candidate one), and `tools/ready.js` never counted its play days. It now goes by the commit the tag names: the Beta's own commit counts as the Beta; with local changes (`-dirty`), or a newer candidate that contains it, as a later dev build; an older candidate not at all. When git can't find a build's commit or tag, a version that starts with the Beta's tag or its candidate tag counts, as always meant (that fallback never matched).
 
 ### Added

@@ -47,11 +47,43 @@ function nameOf(text) {
   return n;
 }
 
-// line number -> unix time it was written, from git blame (uncommitted lines: now)
-function blame(dir, file) {
+// The branch releases are cut from: origin's default branch (origin/HEAD, else origin/main or master), after a
+// quiet fetch, so a checkout left on a feature branch can't hide a release. null without a remote: then the
+// working tree is read, as before.
+const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+const gitOut = (dir, args) => execFileSync("git", args, { cwd: dir, env: GIT_ENV, encoding: "utf8", maxBuffer: 64 << 20,
+  timeout: 30000, stdio: ["ignore", "pipe", "ignore"] });
+const defaults = new Map();
+function defaultRef(dir) {
+  if (defaults.has(dir)) return defaults.get(dir);
+  let ref = null;
+  try {
+    if (gitOut(dir, ["remote"]).split(/\r?\n/).includes("origin")) {
+      if (!process.env.MODTODO_NO_FETCH) try { gitOut(dir, ["fetch", "--quiet", "origin"]); } catch { /* offline: last fetched */ }
+      let head = null;
+      try { head = gitOut(dir, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"]).trim().replace(/^refs\/remotes\//, ""); } catch { /* not set */ }
+      for (const r of [head, "origin/main", "origin/master"].filter(Boolean)) {
+        try { gitOut(dir, ["rev-parse", "--verify", "--quiet", r + "^{commit}"]); ref = r; break; } catch { /* no such branch */ }
+      }
+    }
+  } catch { /* not a repo */ }
+  defaults.set(dir, ref);
+  return ref;
+}
+
+// A file as the default branch has it ({ text, ref }), or the working tree's copy ({ text, ref: null }); null if neither.
+function readMain(dir, file) {
+  const ref = defaultRef(dir);
+  if (ref) try { return { text: gitOut(dir, ["show", ref + ":" + file]), ref }; } catch { /* not on that branch */ }
+  const p = path.join(dir, file);
+  return fs.existsSync(p) ? { text: fs.readFileSync(p, "utf8"), ref: null } : null;
+}
+
+// line number -> unix time it was written, from git blame (uncommitted lines: now), at ref or in the working tree
+function blame(dir, file, ref) {
   const out = {};
   try {
-    const txt = execFileSync("git", ["blame", "--line-porcelain", "--", file], { cwd: dir, encoding: "utf8",
+    const txt = execFileSync("git", ["blame", "--line-porcelain", ...(ref ? [ref] : []), "--", file], { cwd: dir, encoding: "utf8",
       maxBuffer: 64 << 20, timeout: 30000, stdio: ["ignore", "pipe", "ignore"] });
     let line, t;
     for (const l of txt.split("\n")) {
@@ -64,11 +96,11 @@ function blame(dir, file) {
 }
 
 function featuresOf(mod, rels = releases(mod.dir), now = Math.floor(Date.now() / 1000)) {
-  const file = path.join(mod.dir, "CHANGELOG.md");
-  if (!fs.existsSync(file)) return [];
-  const when = blame(mod.dir, "CHANGELOG.md");
+  const log = readMain(mod.dir, "CHANGELOG.md");
+  if (!log) return [];
+  const when = blame(mod.dir, "CHANGELOG.md", log.ref);
   const first = (list) => list.length ? Math.min(...list.map((r) => Math.floor(Date.parse(r.publishedAt) / 1000))) : null;
-  return parseChangelog(fs.readFileSync(file, "utf8")).map((f) => {
+  return parseChangelog(log.text).map((f) => {
     const after = f.ver ? rels.filter((r) => cmp(r.tagName, f.ver) >= 0) : [];
     const released = first(after.filter((r) => !r.isPrerelease));
     const beta = first(after.filter((r) => r.isPrerelease && !isAlpha(r)));
@@ -113,10 +145,10 @@ function parseBacklog(text) {
   return out;
 }
 function backlogOf(mod, now = Math.floor(Date.now() / 1000)) {
-  const file = path.join(mod.dir, "BACKLOG.md");
-  if (!fs.existsSync(file)) return [];
-  const when = blame(mod.dir, "BACKLOG.md");
-  return parseBacklog(fs.readFileSync(file, "utf8")).map((b) => ({ addon: mod.addon, mod: mod.title, name: nameOf(b.text),
+  const log = readMain(mod.dir, "BACKLOG.md");
+  if (!log) return [];
+  const when = blame(mod.dir, "BACKLOG.md", log.ref);
+  return parseBacklog(log.text).map((b) => ({ addon: mod.addon, mod: mod.title, name: nameOf(b.text),
     text: b.text.replace(/\s+/g, " ").slice(0, 400), ver: b.section, status: "backlog", at: when[b.line] || now }));
 }
 
