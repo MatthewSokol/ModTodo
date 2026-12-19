@@ -47,7 +47,7 @@ try {
 const seen = new Set(addon && !flag("all") ? seenByAddon[addon] || [] : []);
 const key = (r) => `${r.t}|${r.id}|${r.answer}`;
 const results = [];
-const learned = [], bads = [];
+const learned = [], bads = [], rare = new Map();
 let prio = null; // the newest order you set in game (any client or account)
 for (const f of modTodoSVs(opt("sv"))) {
   const db = load(f).ModTodoDB;
@@ -55,6 +55,13 @@ for (const f of modTodoSVs(opt("sv"))) {
   for (const r of arr(db.results)) if (!seen.has(key(r)) && (!opt("addon") || r.addon === opt("addon"))) results.push(r);
   if (db.learn) learned.push(db.learn);
   for (const r of arr(db.results)) if (r.answer === "bad") bads.push(r);
+  // tests whose scenario rarely comes up in play (the game checks them once a minute)
+  for (const [id, s] of Object.entries(db.state || {})) {
+    if (s && s.samples >= 120 && (s.fits || 0) / s.samples < 0.03 && !s.status && (!opt("addon") || id.startsWith(opt("addon") + "/"))) {
+      const prev = rare.get(id);
+      if (!prev || prev.samples < s.samples) rare.set(id, s);
+    }
+  }
   if (db.prio && db.prio.at && (!prio || db.prio.at > prio.at)) prio = db.prio;
 }
 results.sort((a, b) => a.t - b.t);
@@ -89,6 +96,10 @@ if (flag("json")) {
   for (const l of learned) {
     const parts = Object.entries(l).map(([b, v]) => `${b} ${Number(v.avg).toFixed(1)} (${v.n} popups)`);
     if (parts.length) console.log("Learned tests per popup: " + parts.join(", "));
+  }
+  if (rare.size) {
+    console.log("Rare in play (offered first when they fit; keep each to its simplest, least disruptive steps, and queue it --rare):");
+    for (const [id, s] of rare) console.log(`  ${id.padEnd(28)} fit ${Math.round(100 * (s.fits || 0) / s.samples)}% of ${s.samples} minutes checked`);
   }
   // why it was a bad time, across every saved answer: what Mod Todo learns from (see /mtd moments)
   if (!opt("addon") && bads.length) {
