@@ -226,3 +226,16 @@ test("predictions: read from priority.json into Tasks.lua; a missing or broken f
   assert.deepStrictEqual(readPredictions(f), {});
   assert.deepStrictEqual(readPredictions(path.join(dir, "missing.json")), {});
 });
+
+test("sync holds a page checklist's --tier beta task and leaves its other tasks alone", () => {
+  const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
+  q.tasks.push({ id: "AddonP/1", addon: "AddonP", step: "1", rev: "r1", added: 1, text: "Page beta", needs: {}, status: "open", tier: "beta" },
+    { id: "AddonP/2", addon: "AddonP", step: "2", rev: "r1", added: 1, text: "Page backlog", needs: {}, status: "open" });
+  fs.writeFileSync(path.join(tmp, "data", "queue.json"), JSON.stringify(q));
+  fs.mkdirSync(path.join(code, "RepoP", ".git"), { recursive: true });
+  fs.mkdirSync(path.join(code, "RepoP", "AddonP"), { recursive: true });
+  fs.writeFileSync(path.join(code, "RepoP", "AddonP", "AddonP.toc"), "## Title: P\n## Interface: 11509\n");
+  const s = run("checklists.js", "sync");
+  assert.match(s, /AddonP\/1: held/);
+  assert.doesNotMatch(s, /AddonP\/2/);
+});

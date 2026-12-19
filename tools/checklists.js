@@ -113,8 +113,9 @@ function main() {
     let n = 0;
     for (const mod of mods) {
       const file = checklistOf(mod);
-      if (!file) continue;
-      for (const { t, why, r } of stale(mod, rows(file), q)) {
+      // a checklist kept only on a page: the tools can't read its rows, so only a --tier beta/release task is held
+      const found = file ? stale(mod, rows(file), q) : stale(mod, [], q).filter((x) => x.why === "blocking");
+      for (const { t, why, r } of found) {
         if (why === "changed") { console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
         if (why === "tier") { delete t.tier; console.log(`${t.id}: tier backlog (from the checklist)`); n++; continue; }
         if (why === "blocking") { t.status = "held"; if (r) t.tier = r.tier; console.log(`${t.id}: held (a [${t.tier}] row blocks a release; it stays on the checklist)`); n++; continue; }
