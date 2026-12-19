@@ -47,13 +47,14 @@ try {
 const seen = new Set(addon && !flag("all") ? seenByAddon[addon] || [] : []);
 const key = (r) => `${r.t}|${r.id}|${r.answer}`;
 const results = [];
-const learned = [];
+const learned = [], bads = [];
 let prio = null; // the newest order you set in game (any client or account)
 for (const f of modTodoSVs(opt("sv"))) {
   const db = load(f).ModTodoDB;
   if (!db) continue;
   for (const r of arr(db.results)) if (!seen.has(key(r)) && (!opt("addon") || r.addon === opt("addon"))) results.push(r);
   if (db.learn) learned.push(db.learn);
+  for (const r of arr(db.results)) if (r.answer === "bad") bads.push(r);
   if (db.prio && db.prio.at && (!prio || db.prio.at > prio.at)) prio = db.prio;
 }
 results.sort((a, b) => a.t - b.t);
@@ -64,13 +65,14 @@ if (flag("json")) {
   const when = (t) => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ");
   const where = (c = {}) => [c.instance && c.instance !== "none" ? c.instance : c.rest ? "resting" : "field",
     `${c.class || "?"} ${c.level || "?"}`, c.zone, c.subzone, c.frames && `open: ${c.frames}`, c.mounted && "mounted",
-    c.group && c.group !== "solo" && c.group].filter(Boolean).join(", ");
+    c.group && c.group !== "solo" && `${c.group}${c.company ? " (" + c.company + ")" : ""}`, c.doing,
+    c.part && `${c.weekend ? "weekend" : "weekday"} ${c.part}`].filter(Boolean).join(", ");
   const byAddon = {};
   for (const r of results) (byAddon[r.addon || "?"] ||= []).push(r);
   for (const [addon, rs] of Object.entries(byAddon)) {
     console.log(addon);
     for (const r of rs) {
-      const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer === "but" ? "passed, but" : r.answer === "started" ? "part 1 done" : r.answer;
+      const tag = r.answer === "did" ? (r.proven ? "did (proven)" : r.journalFailed ? "did (journal: FAILED)" : "did (unproven)") : r.answer === "but" ? "passed, but" : r.answer === "started" ? "part 1 done" : r.answer === "bad" && r.reason ? `bad (${r.reason})` : r.answer;
       console.log(`  ${String(r.step).padEnd(10)} ${(tag + (r.auto ? " auto" : "")).padEnd(22)} ${when(r.t)}  ${where(r.ctx)}` +
         (r.secs !== undefined ? `  ${r.secs}s` : "") + (r.note ? `\n             note: ${r.note}` : ""));
     }
@@ -87,6 +89,16 @@ if (flag("json")) {
   for (const l of learned) {
     const parts = Object.entries(l).map(([b, v]) => `${b} ${Number(v.avg).toFixed(1)} (${v.n} popups)`);
     if (parts.length) console.log("Learned tests per popup: " + parts.join(", "));
+  }
+  // why it was a bad time, across every saved answer: what Mod Todo learns from (see /mtd moments)
+  if (!opt("addon") && bads.length) {
+    const count = {};
+    for (const r of bads) {
+      const c = r.ctx || {};
+      const k = `${r.reason || "no reason"}${c.part ? ` (${c.weekend ? "weekend" : "weekday"} ${c.part}${c.company && c.company !== "solo" ? ", " + c.company : ""})` : ""}`;
+      count[k] = (count[k] || 0) + 1;
+    }
+    console.log("Bad times: " + Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}x ${k}`).join(", "));
   }
   if (prio) {
     const mine = new Set(require("./store.js").myMods().map((m) => m.addon)); // a dropped mod stays in the saved order

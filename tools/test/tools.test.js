@@ -56,6 +56,8 @@ test("harvest prints answers once and marks the queue", () => {
       { ["id"] = "AddonA/2.2.1", ["addon"] = "AddonA", ["step"] = "2.2.1", ["rev"] = "${rev}", ["answer"] = "passed", ["t"] = 1764000000,
         ["ctx"] = { ["class"] = "MAGE", ["level"] = 40, ["rest"] = true, ["instance"] = "none", ["zone"] = "Somewhere", ["frames"] = "mail" } },
       { ["id"] = "AddonA/2.2.2", ["addon"] = "AddonA", ["step"] = "2.2.2", ["rev"] = "old", ["answer"] = "wrong", ["note"] = "not now", ["t"] = 1764000100, ["ctx"] = {} },
+      { ["id"] = "AddonA/2.3", ["addon"] = "AddonA", ["step"] = "2.3", ["rev"] = "x", ["answer"] = "bad", ["reason"] = "dungeon", ["t"] = 1764000150,
+        ["ctx"] = { ["group"] = "party", ["company"] = "friends", ["part"] = "evening", ["weekend"] = true, ["doing"] = "dungeon" } },
     },
     ["learn"] = { ["rest"] = { ["avg"] = 2.4, ["n"] = 3 } },
     ["prio"] = { ["order"] = { "AddonZ", "Gone", "AddonA" }, ["urgent"] = "AddonA", ["at"] = 1764000200, ["day"] = "2025-11-24" },
@@ -64,6 +66,8 @@ test("harvest prints answers once and marks the queue", () => {
   assert.match(out, /Mod priorities for the next rollout \(set [^)]+\): 1\. AddonZ, 2\. AddonA \(URGENT\)$/m, "a mod no longer in ~/code is left out");
   assert.match(out, /2\.2\.1\s+passed .*resting, MAGE 40, Somewhere, open: mail/);
   assert.match(out, /note: not now/);
+  assert.match(out, /2\.3\s+bad \(dungeon\)\s.*party \(friends\), dungeon, weekend evening/);
+  assert.match(out, /^Bad times: 1x dungeon \(weekend evening, friends\)$/m);
   assert.match(out, /rest 2\.4 \(3 popups\)/);
   // a run without --addon is a report: the addon's own run still sees everything, once
   assert.match(run("harvest.js"), /2\.2\.1\s+passed/);
