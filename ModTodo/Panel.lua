@@ -17,7 +17,7 @@ local BUTTONS = {
     { key = "failed", label = "Failed", w = 58, note = "What went wrong?", tip = "It didn't work. Write what happened (Enter saves, Esc cancels)." },
     { key = "wrong", label = "Wrong scenario", w = 108, note = "What's wrong about the timing? (optional)", optional = true,
         tip = "This test doesn't fit who you're playing or where you are. Mod Todo saves what it saw, so the task's tags get fixed, and won't offer it here again." },
-    { key = "bad", label = "Bad time", w = 66, tip = "Not now. This test moves down a little and waits an hour, nothing else pops up for 10 minutes, and Mod Todo learns when you're usually busy (/mtd moments)." },
+    { key = "bad", label = "Bad time", w = 66, menu = true, tip = "Not now: pick why. This test moves down a little and waits an hour, nothing else pops up for 10 minutes, and Mod Todo learns from the reason when you're usually busy (/mtd moments)." },
 }
 local DONE_TEXT = {
     did = "|cff55ff55Did it|r", passed = "|cff55ff55Passed|r", but = "|cff55ff55Passed|r|cffffcc00, but|r", failed = "|cffff5555Failed|r",
@@ -56,6 +56,7 @@ local function Close(reason)
             if not ns.popup.answers[task.id] then ns.Answer(task, "bad") end
         end
     end
+    if CloseDropDownMenus then CloseDropDownMenus() end
     panel:Hide()
     GameTooltip:Hide()
     hiddenByCombat = false
@@ -74,14 +75,48 @@ local function AfterAnswer()
     if AllAnswered() then C_Timer.After(1.2, function() if ns.popup and AllAnswered() then Close("done") end end) end
 end
 
-local function Submit(row, key, note)
+local function Submit(row, key, note, reason)
     Touch()
     row.edit:ClearFocus()
     row.edit:Hide()
     row.pending = nil
-    ns.Answer(row.task, key, note)
+    ns.Answer(row.task, key, note, reason)
     AfterAnswer()
 end
+
+-- Bad time's reasons: a dropdown menu under the button. One click answers; Other... asks for a note.
+local menu
+local function OpenNote(r, pending)
+    r.pending = pending
+    r.edit:SetText("")
+    r.edit.hint:SetText(pending.note)
+    r.edit:Show()
+    r.edit:SetFocus()
+    Layout()
+end
+local function ShowReasons(r, anchor)
+    if not menu then
+        menu = CreateFrame("Frame", "ModTodoBadTimeMenu", UIParent, "UIDropDownMenuTemplate")
+        UIDropDownMenu_Initialize(menu, function()
+            for _, reason in ipairs(ns.BAD_REASONS) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text, info.notCheckable = reason.label, true
+                info.tooltipTitle, info.tooltipText, info.tooltipOnButton = reason.label, reason.tip, true
+                info.func = function()
+                    Touch()
+                    local row = menu.row
+                    if not row or not row.task then return end
+                    if reason.note then OpenNote(row, { key = "bad", reason = reason.key, note = reason.note })
+                    else Submit(row, "bad", nil, reason.key) end
+                end
+                UIDropDownMenu_AddButton(info)
+            end
+        end, "MENU")
+    end
+    menu.row = r
+    ToggleDropDownMenu(1, nil, menu, anchor, 0, 0)
+end
+ns.PanelBadReasons = ShowReasons -- for the tests
 
 local function MakeRow(i)
     local r = CreateFrame("Frame", nil, panel)
@@ -108,13 +143,10 @@ local function MakeRow(i)
         Tip(btn, b.tip)
         btn:SetScript("OnClick", function()
             Touch()
-            if b.note then
-                r.pending = b
-                r.edit:SetText("")
-                r.edit.hint:SetText(b.note)
-                r.edit:Show()
-                r.edit:SetFocus()
-                Layout()
+            if b.menu then
+                ShowReasons(r, btn)
+            elseif b.note then
+                OpenNote(r, b)
             else
                 Submit(r, b.key)
             end
@@ -132,7 +164,7 @@ local function MakeRow(i)
     e:SetScript("OnEnterPressed", function(self)
         local note = strtrim(self:GetText() or "")
         if note == "" and not r.pending.optional then return end
-        Submit(r, r.pending.key, note)
+        Submit(r, r.pending.key, note, r.pending.reason)
     end)
     e:SetScript("OnEscapePressed", function(self) self:ClearFocus(); self:Hide(); r.pending = nil; Layout() end)
     e:SetScript("OnTextChanged", Touch)

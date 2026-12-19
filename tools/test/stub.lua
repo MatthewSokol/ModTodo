@@ -113,7 +113,8 @@ function UIDropDownMenu_SetWidth() end
 function UIDropDownMenu_Initialize(dd, fn) dd.init = fn end
 function UIDropDownMenu_SetText(dd, t) dd.text = t end
 function UIDropDownMenu_CreateInfo() return {} end
-function UIDropDownMenu_AddButton(info) end
+function UIDropDownMenu_AddButton(info) wow.menu = wow.menu or {}; table.insert(wow.menu, info) end
+function ToggleDropDownMenu(level, value, dd) wow.menu = {}; dd.init(dd, level) end
 function CloseDropDownMenus() end
 function UnitCastingInfo() return wow.cast end
 function UnitChannelInfo() return wow.channel end

@@ -53,3 +53,63 @@ test("answering tests makes the moment good again", () => {
   g.lua(`popup("bad"); popup("bad"); popup("bad"); wow.epoch = wow.epoch + 3 * 86400; popup("passed"); popup("passed")`);
   assert.ok(Number(g.lua(`return (NS.MomentBadness("timer", "rest"))`)) < 0.2);
 });
+
+// Bad time with a reason: pick it the way the menu does (one Bad time per popup).
+function badWith(g, reason) {
+  g.lua(`NS.Pop("timer"); for _, t in ipairs(NS.popup.tasks) do NS.Answer(t, "bad", nil, ${reason ? `"${reason}"` : "nil"}) end
+    for _, t in ipairs(NS.Tasks()) do NS.State(t).snoozeUntil = nil end
+    NS.PopupDone(); NS.quietUntil = nil; NS.shortUntil = nil`);
+}
+
+test("busy with work: the time of day learns it, other times and the weekend don't", () => {
+  const g = game();
+  g.lua(`wow.hour = 10; wow.wday = 2`);
+  for (let i = 0; i < 3; i++) badWith(g, "work");
+  assert.strictEqual(g.lua(`return tostring(NS.BadMoment("timer", "rest"))`), "false", "the place isn't to blame");
+  assert.strictEqual(g.lua(`return tostring(NS.Pop("timer"))`), "false", "weekday mornings wait");
+  g.lua(`wow.wday = 6`);
+  assert.strictEqual(g.lua(`local ok = NS.Pop("timer"); NS.PopupDone(); return tostring(ok)`), "true", "a weekend morning is fine");
+});
+
+test("questing: waits only while you're questing", () => {
+  const g = game();
+  for (let i = 0; i < 3; i++) badWith(g, "questing");
+  assert.strictEqual(g.lua(`local ok = NS.Pop("timer"); NS.PopupDone(); return tostring(ok)`), "true", "not questing now");
+  g.lua(`fire("QUEST_ACCEPTED")`);
+  assert.strictEqual(g.lua(`return tostring(NS.Pop("timer"))`), "false");
+});
+
+test("external testing pauses an hour and learns nothing; not enough time offers quick tests only", () => {
+  const g = game();
+  g.lua(`NS.Pop("timer"); NS.Answer(NS.popup.tasks[1], "bad", nil, "external"); NS.PopupDone()`);
+  assert.ok(Number(g.lua(`return NS.quietUntil - GetTime()`)) >= 3600);
+  assert.strictEqual(g.lua(`local n = 0; for _ in pairs(ModTodoDB.moments) do n = n + 1 end; return n`), "0");
+  g.lua(`NS.quietUntil = nil; for _, t in ipairs(NS.Tasks()) do NS.State(t).snoozeUntil = nil end
+    ModTodoTasks.tasks[1].mins = 1; ModTodoTasks.tasks[2].mins = 5
+    NS.Pop("timer"); NS.Answer(NS.popup.tasks[1], "bad", nil, "short"); NS.PopupDone()
+    for _, t in ipairs(NS.Tasks()) do NS.State(t).snoozeUntil = nil end`);
+  assert.strictEqual(g.lua(`NS.Pop("timer"); local ids = {}; for _, t in ipairs(NS.popup.tasks) do ids[#ids + 1] = t.id end; NS.PopupDone(); return table.concat(ids, " ")`), "A/1");
+});
+
+test("answering tests you asked for (/mtd now) makes that time of day and the timer good again", () => {
+  const g = game();
+  g.lua(`wow.hour = 10`);
+  for (let i = 0; i < 3; i++) badWith(g, "work");
+  g.lua(`wow.epoch = wow.epoch + 86400
+    for i = 1, 2 do NS.Pop("manual"); NS.Answer(NS.popup.tasks[1], "passed"); NS.PopupDone()
+      for _, t in ipairs(NS.Tasks()) do NS.State(t).status = nil end end`);
+  assert.ok(Number(g.lua(`return ModTodoDB.moments["when/weekday/morning"].bad`)) < 0.6);
+});
+
+test("the Bad time button drops down the reasons; a pick answers with it, Other asks why", () => {
+  const g = game();
+  g.lua(`NS.Pop("timer"); local r = NS.panelRows[1]; r.buttons.bad:Click()`);
+  assert.strictEqual(g.lua(`local t = {}; for _, i in ipairs(wow.menu) do t[#t + 1] = i.text end; return table.concat(t, "|")`),
+    "Busy: external testing or dev|Questing|Farming|Dungeon or nearby|Busy with work|Not enough time|Other...");
+  g.lua(`wow.menu[3].func()`);
+  assert.strictEqual(g.lua(`local r = ModTodoDB.results; return r[#r].answer .. "/" .. r[#r].reason`), "bad/farming");
+  g.lua(`local r = NS.panelRows[2]; r.buttons.bad:Click(); wow.menu[7].func()`);
+  assert.strictEqual(g.lua(`return tostring(NS.panelRows[2].edit:IsShown())`), "true");
+  g.lua(`local e = NS.panelRows[2].edit; e:SetText("raid night"); e.scripts.OnEnterPressed(e)`);
+  assert.strictEqual(g.lua(`local r = ModTodoDB.results; return r[#r].reason .. ": " .. r[#r].note`), "other: raid night");
+});
