@@ -21,9 +21,59 @@ function readQueue() {
   if (!fs.existsSync(QUEUE)) return { tasks: [] };
   return JSON.parse(fs.readFileSync(QUEUE, "utf8"));
 }
+// Many sessions write the queue at once: each write goes to a temp file renamed over the queue (never a
+// half-written file), and every read-modify-write holds a lock file (lockQueue / updateQueue), so one
+// tool's changes can't overwrite another's.
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function writeQueue(q) {
   fs.mkdirSync(DATA, { recursive: true });
-  fs.writeFileSync(QUEUE, JSON.stringify(q, null, 2) + "\n");
+  const tmp = `${QUEUE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(q, null, 2) + "\n");
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(tmp, QUEUE); return; } catch (e) { if (i >= 40 || !["EPERM", "EACCES", "EBUSY"].includes(e.code)) throw e; sleep(25); } // a reader has it open
+  }
+}
+const LOCK_STALE = 60 * 1000; // a lock older than this was left by a tool that died
+function lockQueue(waitMs = 120 * 1000) {
+  const lock = QUEUE + ".lock";
+  fs.mkdirSync(DATA, { recursive: true });
+  const until = Date.now() + waitMs;
+  for (;;) {
+    try { fs.writeFileSync(lock, String(process.pid), { flag: "wx" }); break; } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE) { fs.unlinkSync(lock); continue; } } catch { continue; }
+      if (Date.now() > until) throw new Error(`the queue is busy (${lock} is held by another tool); try again`);
+      sleep(30 + Math.random() * 70);
+    }
+  }
+  let held = true;
+  const release = () => { if (held) { held = false; try { fs.unlinkSync(lock); } catch { /* gone */ } } };
+  process.once("exit", release);
+  return release;
+}
+// Change the newest queue under the lock: fn(q) changes it in place (return false to skip writing).
+function updateQueue(fn) {
+  const release = lockQueue();
+  try {
+    const q = readQueue();
+    const out = fn(q);
+    if (out !== false) writeQueue(q);
+    return out;
+  } finally { release(); }
+}
+// Apply per-task field changes worked out on an older read: { id: { field: value or undefined } }. With
+// _rev, only while the task is still that revision (re-added meanwhile: it's a new task, left alone).
+function patchQueue(patch) {
+  return updateQueue((q) => {
+    let n = 0;
+    for (const t of q.tasks) {
+      const p = patch[t.id];
+      if (!p || (p._rev && p._rev !== t.rev)) continue;
+      for (const [k, v] of Object.entries(p)) { if (k === "_rev") continue; if (v === undefined) delete t[k]; else t[k] = v; }
+      n++;
+    }
+    return n ? n : false;
+  });
 }
 
 // A task's revision: changes when what it asks changes, so the game treats it as a new task.
@@ -150,4 +200,4 @@ function buildTasks(log = console.log) {
   return { count, targets };
 }
 
-module.exports = { REPO, DATA, QUEUE, FEATURES, readFeatures, readBacklog, NEEDS, FRAMES, readQueue, writeQueue, revOf, clients, modTodoSVs, installedFolders, tasksLua, buildTasks, luaStr, myMods };
+module.exports = { REPO, DATA, QUEUE, FEATURES, readFeatures, readBacklog, NEEDS, FRAMES, readQueue, writeQueue, lockQueue, updateQueue, patchQueue, revOf, clients, modTodoSVs, installedFolders, tasksLua, buildTasks, luaStr, myMods };
