@@ -62,18 +62,22 @@ function rowFor(addon, step) {
 // A unit's rows are numbered 2.2.<PR>.n and queued on its branch, before main (or whatever is checked
 // out) has them. Such a task isn't gone while PR #<PR> is open in that repo. If gh can't say (offline,
 // no remote), keep it too: never retire a task on a guess. MODTODO_PR_STATE='{"<repo dir name>#36":"OPEN"}'
-// stands in for gh in tests.
+// stands in for gh in tests. A checklist numbered another way names its PRs when the task is queued
+// (queue.js add --pr 53,54): then the task stays while any of them is open, whatever its id.
 const prCache = new Map();
-function prOpen(dir, step) {
+function prOpen(dir, step, prs) {
+  if (prs && prs.length) return prs.some((n) => prOpen1(dir, String(n)));
   const m = /^2\.2\.(\d+)\.[0-9A-Za-z]+/.exec(step);
-  if (!m) return false;
-  const key = `${path.basename(dir)}#${m[1]}`;
+  return m ? prOpen1(dir, m[1]) : false;
+}
+function prOpen1(dir, pr) {
+  const key = `${path.basename(dir)}#${pr}`;
   if (!prCache.has(key)) {
     let open;
     if (process.env.MODTODO_PR_STATE) open = JSON.parse(process.env.MODTODO_PR_STATE)[key] === "OPEN";
     else {
       try {
-        open = execFileSync("gh", ["pr", "view", m[1], "--json", "state", "-q", ".state"],
+        open = execFileSync("gh", ["pr", "view", pr, "--json", "state", "-q", ".state"],
           { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }).trim() === "OPEN";
       } catch { open = true; } // gh couldn't say: keep it
     }
@@ -115,7 +119,7 @@ function stale(mod, list, q) {
     if (t.status === "skipped") { if (r && t.prio !== r.prio) out.push({ t, why: "prio", r }); continue; }
     if (t.status !== "open" && t.status !== "held") continue;
     if (t.status === "held" && (!r || !r.ticked)) { out.push({ t, why: "unheld", r }); continue; }
-    if (!r) { if (!prOpen(mod.dir, t.step)) out.push({ t, why: "gone" }); }
+    if (!r) { if (!prOpen(mod.dir, t.step, t.pr)) out.push({ t, why: "gone" }); }
     else if (r.ticked) out.push({ t, why: "ticked" });
     else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed", r });
     else if (t.tier !== tierOf(r) || t.prio !== r.prio) out.push({ t, why: "tier", r });

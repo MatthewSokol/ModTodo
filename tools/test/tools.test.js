@@ -217,6 +217,10 @@ test("sync keeps a unit's 2.2.<PR>.n tasks while that PR is open, and retires th
   assert.doesNotMatch(sync({ "RepoA#36": "OPEN" }), /2\.2\.36\.1/);
   assert.match(run("queue.js", "list"), /AddonA\/2\.2\.36\.1/);
   assert.match(sync({ "RepoA#36": "MERGED" }), /AddonA\/2\.2\.36\.1: removed \(row gone\)/);
+  // numbered another way (2.<PR>.n): the PRs given at queue time decide, not the id
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.53.1", "--text", "From PRs 53-58", "--pr", "53,58");
+  assert.doesNotMatch(sync({ "RepoA#53": "MERGED", "RepoA#58": "OPEN" }), /2\.53\.1/);
+  assert.match(sync({ "RepoA#53": "MERGED", "RepoA#58": "CLOSED" }), /AddonA\/2\.53\.1: removed \(row gone\)/);
 });
 
 test("queue add --mins and queue time set the estimate without making the task new", () => {

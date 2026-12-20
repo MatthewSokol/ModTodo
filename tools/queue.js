@@ -3,7 +3,9 @@
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
-//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--rare] [--tier beta|release|backlog] [--prio 0-5] [--expect failed]
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--rare] [--tier beta|release|backlog] [--prio 0-5] [--pr 53,54] [--expect failed]
+// --pr: the open PR(s) a row not yet on main comes from, when the checklist isn't numbered 2.2.<PR>.n:
+// checklists.js sync keeps the task while one of them is open
 //   node tools/queue.js add ... --text "Set X, then reload whenever" --check "After a reload, X is still set" //        [--after reload|login|other] [--check-need ...]   two parts: done now, checked after the next reload or login
 //   node tools/queue.js time --addon VendorFlip --step 2.2.3 --mins 5 [--check-mins 1]   change only the estimate
 //   node tools/queue.js list [--addon VendorFlip] [--all]
@@ -96,6 +98,12 @@ if (cmd === "add") {
   } else delete t.proof;
   if (o.priority) t.priority = Number(o.priority); else delete t.priority;
   if (o.quick) t.quick = true; else delete t.quick;
+  // the open PR(s) the row comes from, for a checklist not numbered 2.2.<PR>.n: sync keeps the task while one is open
+  if (o.pr !== undefined) {
+    const prs = String(o.pr).split(",").map((s) => s.trim().replace(/^#/, ""));
+    if (!prs.every((s) => /^\d+$/.test(s))) fail("--pr takes PR numbers: --pr 53 or --pr 53,54");
+    t.pr = prs.map(Number);
+  }
   if (o.rare) t.rare = true; else delete t.rare;
   if (o.rare && rareTooLong(o.text)) {
     console.warn(`warning: ${o.addon}/${o.step} is a rare scenario, but its text looks long (${o.text.length} chars, ${sentences(o.text)} sentences).` +

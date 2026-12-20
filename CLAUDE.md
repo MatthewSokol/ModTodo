@@ -30,6 +30,7 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
   [--need frame=mail] [--need class=MAGE] [--need wild] [--need reload] [--proof <AddonDB>:<journal step id>] [--mins N] [--quick] [--tier backlog]
 ```
 
+- **Rows only on an open PR:** a checklist numbered `2.2.<PR>.n` is kept automatically while that PR is open; any other numbering adds `--pr <n>[,<n>...]` so `sync` doesn't retire the task before the PR merges.
 - `--proof` when the addon's test journal proves the row (an auto validated row): the panel offers "Did it" and a journal entry closes the task by itself. Otherwise the panel offers "Passed".
 - **A row that needs a reload, relog or another character to check:** split it with `--check "<what to check>" [--after reload|login|other]` (`other` = a different character; `--check-need` for the check's own needs). Part 1 is offered as usual with **Done**; part 2 comes first (P0) at the next reload or login that fits, so the user never has to reload on purpose.
 - `--mins N`: about how many minutes the test takes, shown on its row (`--check-mins` for a two-part task's check). Without it the game guesses 3, or 1 for `--quick` and checks. `queue.js time --addon <Folder> --step <id> --mins N` changes only the estimate (the task keeps its answers).
