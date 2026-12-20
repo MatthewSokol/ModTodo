@@ -278,8 +278,8 @@ function ns.Candidates(ctx, filter)
 end
 
 -- ---- priority levels (P0 fire, P1 blocker, P2 required, P3 nice to have, P4 if it fits, P5+ simmering) ----
--- A task's level comes from its checklist row ([P2]); untagged, from its kind: a bug re-test or a [beta] row
--- P1, a [release] row P2, anything else P3. Features and backlog items carry theirs from the changelog and
+-- A task's level comes from its checklist row ([P2]); untagged, from its kind: a bug re-test P1, a [beta] or
+-- [release] row P2, anything else P3. Features and backlog items carry theirs from the changelog and
 -- BACKLOG.md. A level you change in game is kept in ModTodoDB.levels and wins until the file says the same.
 ns.LEVELS = { "fire", "blocker", "required", "nice to have", "if it fits", "simmering" }
 local LEVEL_COLOR = { [0] = "ff3333", "ff8833", "ffd200", "ffffff", "aaaaaa", "777777" }
@@ -291,8 +291,8 @@ local function FileLevel(item, kind)
     if item.prio then return item.prio end
     if kind == "task" then
         local b = ns.Blocking(item)
-        if b == "bug" or b == "beta" then return 1 end
-        if b == "release" then return 2 end
+        if b == "bug" then return 1 end
+        if b == "beta" or b == "release" then return 2 end
     end
     return 3
 end
