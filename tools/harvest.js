@@ -108,11 +108,14 @@ if (flag("json")) {
       const f = feats.find((x) => x.addon === o.addon && x.name === o.name && (o.kind === "backlog") === (x.status === "backlog"));
       return f && f.prio;
     };
-    const todo = [...levels].filter(([k, o]) => (!opt("addon") || o.addon === opt("addon")) && fileLevel(k, o) !== o.p);
+    // a feature's level comes from its stage, so there's nothing to write, unless BACKLOG.md has a line for it
+    const backlogLine = (o) => readBacklog().find((x) => x.addon === o.addon && x.name === o.name);
+    const todo = [...levels].filter(([k, o]) => (!opt("addon") || o.addon === opt("addon"))
+      && (o.kind === "feature" ? backlogLine(o) && backlogLine(o).prio !== o.p : fileLevel(k, o) !== o.p));
     if (todo.length) {
-      console.log("Priority levels changed in game (write each into the checklist row as [Pn], or the BACKLOG.md/CHANGELOG line as Pn):");
+      console.log("Priority levels changed in game (write each into the checklist row as [Pn], or the BACKLOG.md line as Pn; never into CHANGELOG.md):");
       for (const [k, o] of todo) {
-        const where = o.kind === "task" ? `row ${o.step}  ${(rowFor(o.addon, o.step) || {}).text || ""}` : `${o.kind === "backlog" ? "BACKLOG.md" : "CHANGELOG.md"} "${o.name}"`;
+        const where = o.kind === "task" ? `row ${o.step}  ${(rowFor(o.addon, o.step) || {}).text || ""}` : `BACKLOG.md "${o.name}"${o.kind === "feature" ? " (a feature's line there)" : ""}`;
         console.log(`  ${String(o.addon).padEnd(22)} P${o.p} (was P${o.was ?? 3})  ${where}`);
       }
     }

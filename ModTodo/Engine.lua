@@ -301,7 +301,8 @@ function ns.Level(item, kind)
     local key = all and ns.LevelKey(item, kind)
     local o = key and all[key]
     if o then
-        if item.prio == o.p then all[key] = nil else return o.p end -- the file caught up: yours is written
+        -- the file caught up: yours is written (a feature's level comes from its stage, not a file: yours stays)
+        if kind ~= "feature" and item.prio == o.p then all[key] = nil else return o.p end
     end
     return FileLevel(item, kind)
 end

@@ -106,7 +106,7 @@ test("in development is a stage of the list; the backlog has its own tab, waited
   assert.strictEqual(g.lua(`return tostring(_G.ModTodoFeaturesList.shown)`), "false");
 });
 
-test("priority levels: the lists sort by level first (untagged P3), and a level you pick in game wins until the file says the same", () => {
+test("priority levels: the lists sort by level first (untagged P3); a level you pick wins, a backlog item's until BACKLOG.md says the same", () => {
   const g = load({ tasks: `ModTodoTasks = { generated = 1, features = {
     { addon = "A", mod = "Mod A", name = "Old", status = "dev", at = 100 },
     { addon = "A", mod = "Mod A", name = "Urgent", status = "dev", at = 300, prio = 1 },
@@ -117,12 +117,16 @@ test("priority levels: the lists sort by level first (untagged P3), and a level 
   g.lua(`NS.SetLevel(ModTodoTasks.features[1], "feature", 0)`);
   assert.strictEqual(g.lua(`return names(NS.FeatureRows(false))`), "Old,Urgent,Someday");
   assert.match(g.lua(`local k, o = next(ModTodoDB.levels); return k .. " P" .. o.p .. " was " .. o.was`), /^feature:A\|Old P0 was 3$/);
-  // the session wrote it into the changelog: the next Tasks.lua says P0, and the override goes
+  // a feature's level comes from its stage, so yours stays even when the stage says the same
   g.lua(`ModTodoTasks.features[1].prio = 0`);
-  assert.strictEqual(g.lua(`return NS.Level(ModTodoTasks.features[1], "feature") .. " " .. tostring(next(ModTodoDB.levels))`), "0 nil");
+  assert.strictEqual(g.lua(`return NS.Level(ModTodoTasks.features[1], "feature") .. " " .. tostring(next(ModTodoDB.levels))`), "0 feature:A|Old");
+  g.lua(`ModTodoDB.levels = nil`);
   // the dropdown lists P0 to P5+, the current one ticked
   g.lua(`NS.ShowFeatures("manual", "backlog"); NS.LevelMenu(UIParent, ModTodoTasks.backlog[1], "backlog")`);
   assert.strictEqual(g.lua(`local t = {} for _, i in ipairs(wow.menu) do t[#t+1] = (i.checked and "*" or "") .. i.text:match("P%d%+?") end return table.concat(t, " ")`), "P0 P1 P2 *P3 P4 P5+");
   g.lua(`wow.menu[3].func()`);
   assert.strictEqual(g.lua(`return NS.Level(ModTodoTasks.backlog[1], "backlog")`), "2");
+  // the session wrote it into BACKLOG.md: the next Tasks.lua says P2, and the override goes
+  g.lua(`ModTodoTasks.backlog[1].prio = 2`);
+  assert.strictEqual(g.lua(`return NS.Level(ModTodoTasks.backlog[1], "backlog") .. " " .. tostring(next(ModTodoDB.levels))`), "2 nil");
 });

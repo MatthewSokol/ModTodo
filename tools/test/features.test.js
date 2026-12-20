@@ -117,7 +117,7 @@ test("the changelog and backlog come from origin's default branch, not a checkou
     run(other, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "release"); run(other, "push", "-q", "origin", "main");
     const rels = [{ tagName: "v1.1.0", isPrerelease: true, publishedAt: "2026-12-01T10:00:00Z" }];
     const mod = { addon: "A", title: "Addon", dir };
-    assert.deepStrictEqual(featuresOf(mod, rels).map((f) => [f.name, f.status, f.ver]), [["Ledger", "beta", "1.1.0"]]);
+    assert.deepStrictEqual(featuresOf(mod, rels).map((f) => [f.name, f.status, f.ver, f.prio]), [["Ledger", "beta", "1.1.0", 2]]);
     const { backlogOf } = require("../features.js");
     assert.deepStrictEqual(backlogOf(mod).map((b) => b.name), ["New idea"]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }

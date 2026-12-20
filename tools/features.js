@@ -40,6 +40,11 @@ function parseChangelog(text) {
 
 // A priority level: "P2" leading the text (a backlog line: "- 10 P3 ...", "- [ ] P3 **Name:** ...") or a
 // [P2] tag anywhere. Returns [level or undefined, text without it].
+// A feature's level comes from where it stands, never from a tag (the changelog ships with the zip and
+// goes onto CurseForge): waiting for its first Beta (a candidate, or only an alpha) P1, in a Beta waiting
+// to be promoted P2, on an open feature PR P3; released ones have none. The user can still pick another
+// in game.
+const STAGE_LEVEL = { dev: 1, alpha: 1, beta: 2, indev: 3 };
 function levelOf(text) {
   const m = /^P(\d)\+?\s+/.exec(text) || /\s*`?\[P(\d)\+?\]`?/.exec(text);
   return m ? [Number(m[1]), text.replace(m[0], m.index === 0 ? "" : " ").trim()] : [undefined, text];
@@ -107,16 +112,14 @@ function featuresOf(mod, rels = releases(mod.dir), now = Math.floor(Date.now() /
   if (!log) return [];
   const when = blame(mod.dir, "CHANGELOG.md", log.ref);
   const first = (list) => list.length ? Math.min(...list.map((r) => Math.floor(Date.parse(r.publishedAt) / 1000))) : null;
-  return parseChangelog(log.text).map((f0) => {
-    const [prio, text] = levelOf(f0.text);
-    const f = { ...f0, text };
+  return parseChangelog(log.text).map((f) => {
     const after = f.ver ? rels.filter((r) => cmp(r.tagName, f.ver) >= 0) : [];
     const released = first(after.filter((r) => !r.isPrerelease));
     const beta = first(after.filter((r) => r.isPrerelease && !isAlpha(r)));
     const alpha = first(after.filter((r) => r.isPrerelease && isAlpha(r)));
     const status = released ? "released" : beta ? "beta" : alpha ? "alpha" : "dev";
     return { addon: mod.addon, mod: mod.title, name: nameOf(f.text), text: f.text.replace(/\s+/g, " ").slice(0, 400),
-      ver: f.ver || "Unreleased", status, at: released || beta || alpha || when[f.line] || now, prio };
+      ver: f.ver || "Unreleased", status, at: released || beta || alpha || when[f.line] || now, prio: STAGE_LEVEL[status] };
   });
 }
 
@@ -135,7 +138,7 @@ function openPRs(dir) {
 }
 function inDevOf(mod, prs = openPRs(mod.dir)) {
   return prs.filter((p) => /^feature\//.test(p.headRefName || "")).map((p) => ({ addon: mod.addon, mod: mod.title,
-    name: short(p.title), text: p.title + " (" + p.headRefName + ")", ver: "open PR", status: "indev", at: Math.floor(Date.parse(p.createdAt) / 1000) }));
+    name: short(p.title), text: p.title + " (" + p.headRefName + ")", ver: "open PR", status: "indev", prio: STAGE_LEVEL.indev, at: Math.floor(Date.parse(p.createdAt) / 1000) }));
 }
 
 function parseBacklog(text) {
