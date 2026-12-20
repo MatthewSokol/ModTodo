@@ -550,6 +550,22 @@ function ns.Pop(trigger, filter, opts)
     return true
 end
 
+-- Offer one test you picked (the tests window): the same popup, even if it doesn't fit now. Not learned
+-- from: you chose the moment.
+function ns.OfferTask(task)
+    if ns.popup then return false, "a popup is already open" end
+    local ok, why = ns.CanInterrupt()
+    if not ok and why ~= "just out of combat" then return false, why end
+    local ctx = ns.Snapshot("pick")
+    local s = ns.State(task)
+    s.shown, s.lastShown = s.shown + 1, time()
+    ns.popup = { tasks = { task }, trigger = "pick", bucket = ns.Bucket(ctx), shownAt = GetTime(), answered = 0, answers = {}, reasons = {}, ctx = ctx, rare = ns.IsRare(task), noLearn = true }
+    ModTodoDB.openPopup = { ids = { task.id }, at = time() }
+    ns.Log("basic", "you picked a test: " .. tostring(task.id))
+    if ns.ShowPanel then ns.ShowPanel(ns.popup) end
+    return true
+end
+
 -- The popup closed: all answered, faded or dismissed. Learn from how it went.
 function ns.PopupDone()
     local p = ns.popup

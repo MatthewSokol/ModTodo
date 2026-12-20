@@ -27,9 +27,11 @@ local tab, showReleased = "list", false
 -- it again to reverse. A column's first click: P0 first, A to Z, newest first for dates, highest first
 -- for counts. The arrow: up is P0 first, A to Z, newest first, lowest first. Each tab's sort is kept in
 -- ModTodoDB.sorts; Default goes back to priority, then oldest (Totals: least recent change first).
-local DATE_KEYS = { at = true, last = true }
-local COUNT_KEYS = { backlog = true, indev = true, dev = true, alpha = true, beta = true, released = true, total = true }
-local DEFAULT_SORT = { list = { { "level", false } }, backlog = { { "level", false } }, totals = { { "last", false } } }
+-- The tests window (TestsWindow.lua) shares all of this: its default is level, then fit.
+local DATE_KEYS = { at = true, last = true, added = true }
+local COUNT_KEYS = { backlog = true, indev = true, dev = true, alpha = true, beta = true, released = true, total = true, shown = true }
+local DEFAULT_SORT = { list = { { "level", false } }, backlog = { { "level", false } }, totals = { { "last", false } },
+    tests = { { "level", false }, { "fit", false } } }
 local MAX_KEYS = 4
 local function FirstDesc(k) return (DATE_KEYS[k] or COUNT_KEYS[k]) and true or false end
 local function Up(k, desc) if DATE_KEYS[k] then return desc end return not desc end
@@ -52,7 +54,8 @@ local function ClickSort(which, key)
     ModTodoDB.sorts = ModTodoDB.sorts or {}
     ModTodoDB.sorts[which] = keys
 end
-ns.FeaturesClickSort = ClickSort
+ns.SortKeys, ns.ClickSort, ns.SortIsDefault, ns.SortUp = SortKeys, ClickSort, IsDefault, Up
+function ns.ResetSort(which) if ModTodoDB.sorts then ModTodoDB.sorts[which] = nil end end
 
 -- Sort rows by one field (key, desc) or several ({ { key, desc }, ... }, the first wins); ties go by date
 -- (oldest first), then mod, then name.
@@ -60,7 +63,7 @@ function ns.SortRows(list, key, desc, kind)
     local keys = type(key) == "table" and key or { { key or "level", desc and true or false } }
     local function val(x, k)
         local v = x[k]
-        if k == "level" then return kind and ns.Level(x, kind) or 3 end
+        if k == "level" then if kind == "row" then return x.level end return kind and ns.Level(x, kind) or 3 end
         if k == "status" then return STATUS_RANK[v] or 0 end
         if type(v) == "string" then return v:lower() end
         return v or 0
@@ -201,7 +204,7 @@ local function LevelCell(r, item, kind)
         r.levelBtn:SetScript("OnClick", function(self) ns.LevelMenu(self, self.item, self.kind, function() Layout() end) end)
         r.levelBtn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText("Priority level: click to change it. The mod's session writes it into its changelog or backlog.", 1, 1, 1, 1, true)
+            GameTooltip:SetText("Priority level: click to change it. The mod's session writes it into its checklist or backlog.", 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
         r.levelBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
