@@ -292,3 +292,24 @@ test("priority levels: a row's [P2] tag (or --prio) reaches Tasks.lua, and sync 
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.6.9").prio, 2);
   assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.6.9", "--text", "Page", "--prio", "x", "--force"));
 });
+
+test("many tools writing the queue at once lose nothing: adds and a sync side by side", async () => {
+  const { spawn } = require("child_process");
+  const go = (...a) => new Promise((ok) => {
+    const p = spawn(process.execPath, [path.join(TOOLS, a[0]), ...a.slice(1)], { env: { ...env, MODTODO_NO_FETCH: "1" } });
+    let err = ""; p.stderr.on("data", (d) => { err += d; });
+    p.on("close", (c) => ok([c, err]));
+  });
+  const file = path.join(code, "RepoA", "TESTING.md");
+  fs.writeFileSync(file, Array.from({ length: 12 }, (_, i) => `- [ ] 2.9.${i} Row ${i} [backlog] [P${i % 5}]`).join("\n"));
+  const runs = await Promise.all([
+    ...Array.from({ length: 12 }, (_, i) => go("queue.js", "add", "--addon", "AddonA", "--step", `2.9.${i}`, "--text", `Row ${i}`, "--no-sync", "--force")),
+    go("checklists.js", "sync"),
+  ]);
+  for (const [c, err] of runs) assert.strictEqual(c, 0, err);
+  const q = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8"));
+  const got = q.tasks.filter((t) => /^2\.9\.\d+$/.test(t.step) && t.addon === "AddonA");
+  assert.strictEqual(got.length, 12, "every add survived");
+  assert.deepStrictEqual(got.map((t) => t.prio).sort(), [0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 4]);
+  assert.ok(!fs.existsSync(path.join(tmp, "data", "queue.json.lock")), "the lock is gone");
+});

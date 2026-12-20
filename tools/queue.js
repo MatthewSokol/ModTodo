@@ -24,7 +24,7 @@
 // --tier beta|release|backlog (or the row's tag): a [beta] or [release] row blocks a release, so the game
 // offers it ahead of the testing backlog (bug re-tests, .retest rows, come before both).
 // --expect failed: the test is to click Failed (say, to try the note box); Failed with a note then counts as a pass.
-const { NEEDS, FRAMES, readQueue, writeQueue, revOf, buildTasks } = require("./store.js");
+const { NEEDS, FRAMES, readQueue, writeQueue, lockQueue, revOf, buildTasks } = require("./store.js");
 const { sig, rowFor, TIERS, blockersOf, isRetest } = require("./checklists.js");
 
 function parse(argv) {
@@ -78,6 +78,8 @@ function find(q, o) {
 const now = () => Math.floor(Date.now() / 1000);
 const o = parse(process.argv.slice(2));
 const cmd = o._[0];
+// the whole command runs under the queue's lock, on its newest copy (list and needs only read)
+const unlock = ["add", "time", "remove", "done", "reopen", "skip"].includes(cmd) ? lockQueue() : () => {};
 const q = readQueue();
 let changed = false;
 
@@ -172,5 +174,6 @@ if (cmd === "add") {
 
 if (changed) {
   if (cmd !== "sync") writeQueue(q);
+  unlock();
   if (!o["no-sync"]) buildTasks();
 }

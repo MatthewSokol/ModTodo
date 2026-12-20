@@ -16,7 +16,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
-const { myMods, readQueue, writeQueue, buildTasks } = require("./store.js");
+const { myMods, readQueue, patchQueue, buildTasks } = require("./store.js");
 
 const FILES = ["TESTING.md", "docs/release-checklist.md", "docs/RELEASE.md"];
 const SETUP = /<env>|wow-env|profile (clean|upgrade|disable|only|zip)|snapshot|\.zip\b|pipeline\.js|CurseForge|Wago|WoWInterface|release-check|\bthe gate\b/i;
@@ -109,8 +109,11 @@ function stale(mod, list, q) {
   const byId = new Map(list.map((r) => [r.id, r]));
   const out = [];
   for (const t of q.tasks) {
-    if (t.addon !== mod.addon || (t.status !== "open" && t.status !== "held")) continue;
+    if (t.addon !== mod.addon) continue;
     const r = byId.get(t.step);
+    // a skipped task keeps its row's level, so it sorts right if it's ever unskipped
+    if (t.status === "skipped") { if (r && t.prio !== r.prio) out.push({ t, why: "prio", r }); continue; }
+    if (t.status !== "open" && t.status !== "held") continue;
     if (t.status === "held" && (!r || !r.ticked)) { out.push({ t, why: "unheld", r }); continue; }
     if (!r) { if (!prOpen(mod.dir, t.step)) out.push({ t, why: "gone" }); }
     else if (r.ticked) out.push({ t, why: "ticked" });
@@ -128,22 +131,32 @@ function main() {
   const mods = myMods().filter((m) => !addon || m.addon === addon);
   if (args[0] === "sync") {
     let n = 0;
+    const touched = new Set();
     for (const mod of mods) {
       const file = checklistOf(mod);
       // a checklist kept only on a page: the tools can't read its rows, so only a held task is opened again
       const found = file ? stale(mod, rows(file), q) : stale(mod, [], q).filter((x) => x.why === "unheld");
       for (const { t, why, r } of found) {
+        touched.add(t);
         const setTier = (tier) => { if (tier) t.tier = tier; else delete t.tier; };
         const setPrio = () => { if (r && r.prio !== undefined) t.prio = r.prio; else delete t.prio; };
         if (why === "changed") { if (t.tier !== tierOf(r) || t.prio !== r.prio) { setTier(tierOf(r)); setPrio(); n++; } console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
         if (why === "tier") { setTier(tierOf(r)); setPrio(); console.log(`${t.id}: tier ${t.tier || "backlog"}${t.prio !== undefined ? `, P${t.prio}` : ""} (from the checklist)`); n++; continue; }
+        if (why === "prio") { setPrio(); touched.add(t); console.log(`${t.id}: level P${t.prio ?? "-"} (skipped; from the checklist)`); n++; continue; }
         if (why === "unheld") { t.status = "open"; if (r) { setTier(tierOf(r)); setPrio(); } console.log(`${t.id}: open again${t.tier ? ` ([${t.tier}] blocks a release: offered first)` : ""}`); n++; continue; }
         t.status = why === "ticked" ? "done" : "removed";
         console.log(`${t.id}: ${t.status} (row ${why})`);
         n++;
       }
     }
-    if (n) { writeQueue(q); buildTasks(); } else console.log("Nothing to close.");
+    if (n) {
+      // worked out on the copy read at the start (checking rows and PRs takes a while); applied, field by
+      // field, to the newest queue under its lock, so another tool's changes meanwhile aren't lost
+      const patch = {};
+      for (const t of touched) patch[t.id] = { _rev: t.rev, status: t.status, tier: t.tier, prio: t.prio };
+      patchQueue(patch);
+      buildTasks();
+    } else console.log("Nothing to close.");
     return;
   }
   for (const mod of mods) {

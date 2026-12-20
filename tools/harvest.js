@@ -17,7 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 const { load, arr } = require("./sv.js");
-const { DATA, readQueue, writeQueue, modTodoSVs, buildTasks } = require("./store.js");
+const { DATA, readQueue, patchQueue, modTodoSVs, buildTasks } = require("./store.js");
 const { rowFor } = require("./checklists.js");
 const { readiness, line } = require("./ready.js");
 
@@ -144,14 +144,15 @@ if (flag("json")) {
 // Mark the queue and remember what was shown.
 const q = readQueue();
 let marked = 0;
+const patch = {};
 for (const r of results) {
   const t = q.tasks.find((x) => x.id === r.id && x.rev === r.rev);
   if (!t || t.status !== "open") continue;
   const done = r.answer === "passed" || (r.answer === "but" && r.proven !== false && !r.journalFailed) || (r.answer === "did" && r.proven) || r.expected;
   const failed = (r.answer === "failed" && !r.expected) || ((r.answer === "did" || r.answer === "but") && r.journalFailed);
-  if (done || failed) { t.status = done ? "done" : "failed"; t.answeredAt = r.t; marked++; }
+  if (done || failed) { t.status = done ? "done" : "failed"; t.answeredAt = r.t; patch[t.id] = { _rev: t.rev, status: t.status, answeredAt: r.t }; marked++; }
 }
-if (marked && !opt("sv")) { writeQueue(q); buildTasks(() => {}); }
+if (marked && !opt("sv")) { patchQueue(patch); buildTasks(() => {}); }
 if (addon && !opt("sv")) {
   fs.mkdirSync(DATA, { recursive: true });
   const read = new Set(seenByAddon[addon] || []);
