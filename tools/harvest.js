@@ -47,13 +47,15 @@ try {
 const seen = new Set(addon && !flag("all") ? seenByAddon[addon] || [] : []);
 const key = (r) => `${r.t}|${r.id}|${r.answer}`;
 const results = [];
-const learned = [], bads = [], rare = new Map();
+const learned = [], bads = [], rare = new Map(), levels = new Map();
 let prio = null; // the newest order you set in game (any client or account)
 for (const f of modTodoSVs(opt("sv"))) {
   const db = load(f).ModTodoDB;
   if (!db) continue;
   for (const r of arr(db.results)) if (!seen.has(key(r)) && (!opt("addon") || r.addon === opt("addon"))) results.push(r);
   if (db.learn) learned.push(db.learn);
+  // priority levels you changed in game (the newest per item, across clients and accounts)
+  for (const [k, o] of Object.entries(db.levels || {})) if (o && (!levels.has(k) || (levels.get(k).t || 0) < (o.t || 0))) levels.set(k, o);
   for (const r of arr(db.results)) if (r.answer === "bad") bads.push(r);
   // tests whose scenario rarely comes up in play (the game checks them once a minute)
   for (const [id, s] of Object.entries(db.state || {})) {
@@ -96,6 +98,24 @@ if (flag("json")) {
   for (const l of learned) {
     const parts = Object.entries(l).map(([b, v]) => `${b} ${Number(v.avg).toFixed(1)} (${v.n} popups)`);
     if (parts.length) console.log("Learned tests per popup: " + parts.join(", "));
+  }
+  // levels you changed in game that the files don't say yet: the mod's session writes them in
+  {
+    const { readQueue: rq, readFeatures, readBacklog } = require("./store.js");
+    const q = rq(), feats = [...readFeatures(), ...readBacklog()];
+    const fileLevel = (k, o) => {
+      if (o.kind === "task") { const t = q.tasks.find((x) => "task:" + x.id === k); return t && t.prio; }
+      const f = feats.find((x) => x.addon === o.addon && x.name === o.name && (o.kind === "backlog") === (x.status === "backlog"));
+      return f && f.prio;
+    };
+    const todo = [...levels].filter(([k, o]) => (!opt("addon") || o.addon === opt("addon")) && fileLevel(k, o) !== o.p);
+    if (todo.length) {
+      console.log("Priority levels changed in game (write each into the checklist row as [Pn], or the BACKLOG.md/CHANGELOG line as Pn):");
+      for (const [k, o] of todo) {
+        const where = o.kind === "task" ? `row ${o.step}  ${(rowFor(o.addon, o.step) || {}).text || ""}` : `${o.kind === "backlog" ? "BACKLOG.md" : "CHANGELOG.md"} "${o.name}"`;
+        console.log(`  ${String(o.addon).padEnd(22)} P${o.p} (was P${o.was ?? 3})  ${where}`);
+      }
+    }
   }
   if (rare.size) {
     console.log("Rare in play (offered first when they fit; keep each to its simplest, least disruptive steps, and queue it --rare):");

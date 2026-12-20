@@ -60,6 +60,7 @@ test("harvest prints answers once and marks the queue", () => {
         ["ctx"] = { ["group"] = "party", ["company"] = "friends", ["part"] = "evening", ["weekend"] = true, ["doing"] = "dungeon" } },
     },
     ["learn"] = { ["rest"] = { ["avg"] = 2.4, ["n"] = 3 } },
+    ["levels"] = { ["task:AddonA/2.2.1"] = { ["p"] = 1, ["t"] = 1764000300, ["kind"] = "task", ["addon"] = "AddonA", ["step"] = "2.2.1", ["was"] = 3 } },
     ["state"] = { ["AddonA/2.9"] = { ["samples"] = 200, ["fits"] = 2 }, ["AddonA/2.8"] = { ["samples"] = 200, ["fits"] = 50 } },
     ["prio"] = { ["order"] = { "AddonZ", "Gone", "AddonA" }, ["urgent"] = "AddonA", ["at"] = 1764000200, ["day"] = "2025-11-24" },
   }`);
@@ -70,6 +71,7 @@ test("harvest prints answers once and marks the queue", () => {
   assert.match(out, /2\.3\s+bad \(dungeon\)\s.*party \(friends\), dungeon, weekend evening/);
   assert.match(out, /^  AddonA\/2\.9\s+fit 1% of 200 minutes checked$/m);
   assert.doesNotMatch(out, /AddonA\/2\.8\s+fit/);
+  assert.match(out, /^  AddonA\s+P1 \(was P3\)  row 2\.2\.1/m);
   assert.match(out, /^Bad times: 1x dungeon \(weekend evening, friends\)$/m);
   assert.match(out, /rest 2\.4 \(3 popups\)/);
   // a run without --addon is a report: the addon's own run still sees everything, once
