@@ -3,7 +3,7 @@
 // Every change rebuilds Tasks.lua (in the repo and every installed copy) unless --no-sync.
 //
 //   node tools/queue.js add --addon VendorFlip --step 2.2.3 --text "Mail a stack to an alt" \
-//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--rare] [--tier beta|release|backlog] [--expect failed]
+//        [--need frame=mail] [--need class=MAGE] [--proof VendorFlipDB:acc-mail-sent] [--priority 1] [--quick] [--rare] [--tier beta|release|backlog] [--prio 0-5] [--expect failed]
 //   node tools/queue.js add ... --text "Set X, then reload whenever" --check "After a reload, X is still set" //        [--after reload|login|other] [--check-need ...]   two parts: done now, checked after the next reload or login
 //   node tools/queue.js time --addon VendorFlip --step 2.2.3 --mins 5 [--check-mins 1]   change only the estimate
 //   node tools/queue.js list [--addon VendorFlip] [--all]
@@ -116,6 +116,10 @@ if (cmd === "add") {
   if (o.tier && !TIERS.includes(o.tier)) fail("--tier takes beta, release or backlog");
   const tier = o.tier || (row && row.tier);
   if (tier === "beta" || tier === "release") t.tier = tier; else delete t.tier;
+  // its priority level (P0 fire ... P5+ simmering): the row's [Pn] tag, or --prio for a page checklist
+  if (o.prio !== undefined && !/^\d$/.test(o.prio)) fail("--prio takes a level from 0 to 9 (P0 fire, P1 blocker, P2 required, P3 nice to have, P4 if it fits, P5+ simmering)");
+  const prio = o.prio !== undefined ? Number(o.prio) : row && row.prio;
+  if (prio !== undefined) t.prio = prio; else delete t.prio;
   // the testing backlog waits until nothing blocks the mod's release (an open task can still be updated)
   if (!t.tier && !isRetest(t.step) && !(existing && existing.status === "open") && !o.force) {
     const b = blockersOf(t.addon, q).filter((id) => id !== t.step);

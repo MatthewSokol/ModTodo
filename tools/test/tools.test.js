@@ -273,3 +273,19 @@ test("queue add --rare: written to Tasks.lua, kept apart from the revision, and 
   const long = add("--text", "Travel to the trainer. Learn a spell. Then open your spellbook. Check the new rank.", "--need", "frame=trainer", "--rare");
   assert.match(long.stderr, /rare scenario, but its text looks long .*simplest, least disruptive/);
 });
+
+test("priority levels: a row's [P2] tag (or --prio) reaches Tasks.lua, and sync follows a changed tag without resetting answers", () => {
+  const file = path.join(code, "RepoA", "TESTING.md");
+  fs.writeFileSync(file, ["- [ ] 2.6.1 Level me [backlog] [P4]"].join("\n"));
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.6.1", "--text", "Level me", "--force");
+  const task = () => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.6.1");
+  const r1 = task().rev;
+  assert.strictEqual(task().prio, 4);
+  assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /step = "2\.6\.1".*prio = 4/);
+  fs.writeFileSync(file, ["- [ ] 2.6.1 Level me [backlog] [P1]"].join("\n"));
+  assert.match(run("checklists.js", "sync"), /AddonA\/2\.6\.1: tier backlog, P1/);
+  assert.deepStrictEqual([task().prio, task().rev], [1, r1]);
+  run("queue.js", "add", "--addon", "AddonA", "--step", "2.6.9", "--text", "Page", "--prio", "2", "--force");
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.6.9").prio, 2);
+  assert.throws(() => run("queue.js", "add", "--addon", "AddonA", "--step", "2.6.9", "--text", "Page", "--prio", "x", "--force"));
+});

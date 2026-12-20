@@ -33,6 +33,9 @@ function checklistOf(mod) {
 // promoting one to Release; backlog: the testing backlog, which never blocks.
 const TIERS = ["beta", "release", "backlog"];
 const TIER_TAG = /\s*`?\[(beta|release|backlog)\]`?/i;
+// A row's priority level, from a [P2] tag (P0 fire ... P5+ simmering), also taken out of its text. No tag:
+// undefined, which the game reads as the tier's default (re-tests and beta P1, release P2, else P3).
+const PRIO_TAG = /\s*`?\[P(\d)\+?\]`?/i;
 
 // "- [ ] 2.2.1.3 text `tags`" or "- 2.1.1 text" -> { id, text, ticked, tier }
 function rows(file) {
@@ -40,8 +43,9 @@ function rows(file) {
   for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*[-*]\s+(?:\[([ xX])\]\s+)?(\d+(?:\.[0-9A-Za-z]+)+)\s+(.+?)\s*$/);
     if (!m) continue;
-    const t = m[3].match(TIER_TAG);
-    out.push({ id: m[2], text: m[3].replace(TIER_TAG, "").trim(), ticked: /x/i.test(m[1] || ""), tier: t ? t[1].toLowerCase() : undefined });
+    const t = m[3].match(TIER_TAG), p = m[3].match(PRIO_TAG);
+    out.push({ id: m[2], text: m[3].replace(TIER_TAG, "").replace(PRIO_TAG, "").trim(), ticked: /x/i.test(m[1] || ""),
+      tier: t ? t[1].toLowerCase() : undefined, prio: p ? Number(p[1]) : undefined });
   }
   return out;
 }
@@ -111,7 +115,7 @@ function stale(mod, list, q) {
     if (!r) { if (!prOpen(mod.dir, t.step)) out.push({ t, why: "gone" }); }
     else if (r.ticked) out.push({ t, why: "ticked" });
     else if (t.row && t.row !== sig(r.text)) out.push({ t, why: "changed", r });
-    else if (t.tier !== tierOf(r)) out.push({ t, why: "tier", r });
+    else if (t.tier !== tierOf(r) || t.prio !== r.prio) out.push({ t, why: "tier", r });
   }
   return out;
 }
@@ -130,9 +134,10 @@ function main() {
       const found = file ? stale(mod, rows(file), q) : stale(mod, [], q).filter((x) => x.why === "unheld");
       for (const { t, why, r } of found) {
         const setTier = (tier) => { if (tier) t.tier = tier; else delete t.tier; };
-        if (why === "changed") { if (t.tier !== tierOf(r)) { setTier(tierOf(r)); n++; } console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
-        if (why === "tier") { setTier(tierOf(r)); console.log(`${t.id}: tier ${t.tier || "backlog"} (from the checklist)`); n++; continue; }
-        if (why === "unheld") { t.status = "open"; if (r) setTier(tierOf(r)); console.log(`${t.id}: open again${t.tier ? ` ([${t.tier}] blocks a release: offered first)` : ""}`); n++; continue; }
+        const setPrio = () => { if (r && r.prio !== undefined) t.prio = r.prio; else delete t.prio; };
+        if (why === "changed") { if (t.tier !== tierOf(r) || t.prio !== r.prio) { setTier(tierOf(r)); setPrio(); n++; } console.log(`${t.id}: its row changed since it was queued; re-add it with the new text`); continue; }
+        if (why === "tier") { setTier(tierOf(r)); setPrio(); console.log(`${t.id}: tier ${t.tier || "backlog"}${t.prio !== undefined ? `, P${t.prio}` : ""} (from the checklist)`); n++; continue; }
+        if (why === "unheld") { t.status = "open"; if (r) { setTier(tierOf(r)); setPrio(); } console.log(`${t.id}: open again${t.tier ? ` ([${t.tier}] blocks a release: offered first)` : ""}`); n++; continue; }
         t.status = why === "ticked" ? "done" : "removed";
         console.log(`${t.id}: ${t.status} (row ${why})`);
         n++;
@@ -160,7 +165,7 @@ function main() {
     }
     console.log(`${mod.addon}: ${path.relative(mod.dir, file)}${holdBacklog ? "  (release-blocking rows left: backlog rows wait until they're done)" : ""}`);
     for (const r of args.includes("--all") ? list.filter((x) => !x.ticked) : todo) console.log(`  ${r.id.padEnd(12)} ${blocking(r.tier) ? `[${r.tier}] ` : ""}${r.text}`);
-    for (const { t, why, r } of st) console.log(why === "tier" ? `  tier: ${t.id} is ${t.tier || "backlog"}, its row says ${tierOf(r) || "backlog"} (sync applies it)`
+    for (const { t, why, r } of st) console.log(why === "tier" ? `  tier: ${t.id} is ${t.tier || "backlog"} P${t.prio ?? "-"}, its row says ${tierOf(r) || "backlog"} P${r.prio ?? "-"} (sync applies it)`
       : why === "unheld" ? `  unheld: ${t.id} is held (sync offers it again)` : `  stale: ${t.id} (row ${why})`);
   }
 }

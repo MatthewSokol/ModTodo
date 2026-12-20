@@ -71,7 +71,7 @@ function luaValue(v) {
   }
   return luaStr(v);
 }
-const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick", "expect", "check", "after", "checkNeeds", "mins", "checkMins", "tier", "rare"];
+const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof", "priority", "quick", "expect", "check", "after", "checkNeeds", "mins", "checkMins", "tier", "rare", "prio"];
 
 // The user's own addons: every git repo directly under ~/code (or MODTODO_CODE) with an addon folder
 // whose TOC matches it (Repo/Addon/Addon.toc). Folders starting with _ or . are skipped. The priority
@@ -107,7 +107,7 @@ function myMods(root = CODE) {
   return [...seen.values()].map(({ touched, ...m }) => m);
 }
 
-const FEATURE_FIELDS = ["addon", "mod", "name", "text", "ver", "status", "at"];
+const FEATURE_FIELDS = ["addon", "mod", "name", "text", "ver", "status", "at", "prio"];
 function tasksLua(q, now = Math.floor(Date.now() / 1000), mods = myMods(), features = readFeatures(), backlog = readBacklog(),
   predicted = require("./predict.js").readPredictions()) {
   const pred = (m) => {

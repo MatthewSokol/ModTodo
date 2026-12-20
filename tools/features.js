@@ -38,6 +38,13 @@ function parseChangelog(text) {
   return out;
 }
 
+// A priority level: "P2" leading the text (a backlog line: "- 10 P3 ...", "- [ ] P3 **Name:** ...") or a
+// [P2] tag anywhere. Returns [level or undefined, text without it].
+function levelOf(text) {
+  const m = /^P(\d)\+?\s+/.exec(text) || /\s*`?\[P(\d)\+?\]`?/.exec(text);
+  return m ? [Number(m[1]), text.replace(m[0], m.index === 0 ? "" : " ").trim()] : [undefined, text];
+}
+
 function nameOf(text) {
   const t = text.replace(/\s+/g, " ").trim();
   const bold = /^\*\*(.+?)\*\*/.exec(t);
@@ -100,14 +107,16 @@ function featuresOf(mod, rels = releases(mod.dir), now = Math.floor(Date.now() /
   if (!log) return [];
   const when = blame(mod.dir, "CHANGELOG.md", log.ref);
   const first = (list) => list.length ? Math.min(...list.map((r) => Math.floor(Date.parse(r.publishedAt) / 1000))) : null;
-  return parseChangelog(log.text).map((f) => {
+  return parseChangelog(log.text).map((f0) => {
+    const [prio, text] = levelOf(f0.text);
+    const f = { ...f0, text };
     const after = f.ver ? rels.filter((r) => cmp(r.tagName, f.ver) >= 0) : [];
     const released = first(after.filter((r) => !r.isPrerelease));
     const beta = first(after.filter((r) => r.isPrerelease && !isAlpha(r)));
     const alpha = first(after.filter((r) => r.isPrerelease && isAlpha(r)));
     const status = released ? "released" : beta ? "beta" : alpha ? "alpha" : "dev";
     return { addon: mod.addon, mod: mod.title, name: nameOf(f.text), text: f.text.replace(/\s+/g, " ").slice(0, 400),
-      ver: f.ver || "Unreleased", status, at: released || beta || alpha || when[f.line] || now };
+      ver: f.ver || "Unreleased", status, at: released || beta || alpha || when[f.line] || now, prio };
   });
 }
 
@@ -148,8 +157,11 @@ function backlogOf(mod, now = Math.floor(Date.now() / 1000)) {
   const log = readMain(mod.dir, "BACKLOG.md");
   if (!log) return [];
   const when = blame(mod.dir, "BACKLOG.md", log.ref);
-  return parseBacklog(log.text).map((b) => ({ addon: mod.addon, mod: mod.title, name: nameOf(b.text),
-    text: b.text.replace(/\s+/g, " ").slice(0, 400), ver: b.section, status: "backlog", at: when[b.line] || now }));
+  return parseBacklog(log.text).map((b) => {
+    const [prio, text] = levelOf(b.text);
+    return { addon: mod.addon, mod: mod.title, name: nameOf(text),
+      text: text.replace(/\s+/g, " ").slice(0, 400), ver: b.section, status: "backlog", at: when[b.line] || now, prio };
+  });
 }
 
 const isPublic = (mod) => /^## X-Curse-Project-ID:\s*\d+/m.test(fs.readFileSync(path.join(mod.dir, mod.addon, mod.addon + ".toc"), "utf8"));

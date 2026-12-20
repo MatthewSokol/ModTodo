@@ -122,3 +122,11 @@ test("the changelog and backlog come from origin's default branch, not a checkou
     assert.deepStrictEqual(backlogOf(mod).map((b) => b.name), ["New idea"]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("priority levels: a leading P2 on a backlog line or a [P1] tag, taken out of the name", () => {
+  const { parseBacklog, nameOf } = require("../features.js");
+  const items = parseBacklog(["## Next", "- 10 P3 Seen history", "- [ ] P1 **AH tab:** a tab", "- [ ] **Plain:** no level `[P4]`"].join("\n"));
+  const lv = (t) => { const m = /^P(\d)\+?\s+/.exec(t) || /\s*`?\[P(\d)\+?\]`?/.exec(t); return m && Number(m[1]); };
+  assert.deepStrictEqual(items.map((i) => lv(i.text)), [3, 1, 4]);
+  assert.strictEqual(nameOf("Seen history"), "Seen history");
+});
