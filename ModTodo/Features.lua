@@ -13,8 +13,8 @@ local BG = { backlog = { 0.72, 0.72, 0.76 }, indev = { 0.55, 0.75, 1 }, dev = { 
     beta = { 1, 0.9, 0.5 }, released = { 0.6, 0.9, 0.6 } }
 local LABEL = { backlog = "Backlog", indev = "In development", dev = "Not released", alpha = "Alpha", beta = "Beta", released = "Released" }
 -- { header, width, sort key }. Click a header to sort by it; click it again to reverse.
-local LIST_COLS = { { "Mod", 200, "mod" }, { "Feature", 330, "name" }, { "Status", 110, "status" }, { "Since", 90, "at" } }
-local BACKLOG_COLS = { { "Mod", 200, "mod" }, { "Item", 360, "name" }, { "List", 80, "ver" }, { "Waiting", 90, "at" } }
+local LIST_COLS = { { "P", 40, "level" }, { "Mod", 180, "mod" }, { "Feature", 310, "name" }, { "Status", 110, "status" }, { "Since", 90, "at" } }
+local BACKLOG_COLS = { { "P", 40, "level" }, { "Mod", 180, "mod" }, { "Item", 340, "name" }, { "List", 80, "ver" }, { "Waiting", 90, "at" } }
 local TOTAL_COLS = { { "Mod", 160, "mod" }, { "Backlog", 62, "backlog" }, { "In dev", 56, "indev" }, { "Not released", 84, "dev" },
     { "Alpha", 50, "alpha" }, { "Beta", 48, "beta" }, { "Released", 70, "released" }, { "Features", 64, "total" }, { "Last change", 100, "last" } }
 local STAGES = { "backlog", "indev", "dev", "alpha", "beta", "released" }
@@ -22,13 +22,14 @@ local STATUS_RANK = { backlog = 0, indev = 1, dev = 2, alpha = 3, beta = 4, rele
 local TABS = { { "list", "Features" }, { "backlog", "Backlog" }, { "totals", "Totals" } }
 local win
 local tab, showReleased = "list", false
--- each tab's sort: the date, oldest first (on Backlog, waited longest first)
-local sorting = { list = { key = "at", desc = false }, backlog = { key = "at", desc = false }, totals = { key = "last", desc = false } }
+-- each tab's sort: the priority level (P0 first), then the date, oldest first (on Backlog, waited longest first)
+local sorting = { list = { key = "level", desc = false }, backlog = { key = "level", desc = false }, totals = { key = "last", desc = false } }
 
 -- Sort rows by one field, ascending or descending; ties go by date, then mod, then name.
-function ns.SortRows(list, key, desc)
+function ns.SortRows(list, key, desc, kind)
     local function val(x, k)
         local v = x[k]
+        if k == "level" then return kind and ns.Level(x, kind) or 3 end
         if k == "status" then return STATUS_RANK[v] or 0 end
         if type(v) == "string" then return v:lower() end
         return v or 0
@@ -61,13 +62,13 @@ function ns.FeatureRows(withReleased, key, desc)
     for _, f in ipairs(ns.Features()) do
         if withReleased or f.status ~= "released" then out[#out + 1] = f end
     end
-    return ns.SortRows(out, key or "at", desc)
+    return ns.SortRows(out, key or "level", desc, "feature")
 end
 
 function ns.BacklogRows(key, desc)
     local out = {}
     for _, b in ipairs(ns.Backlog()) do out[#out + 1] = b end
-    return ns.SortRows(out, key or "at", desc)
+    return ns.SortRows(out, key or "level", desc, "backlog")
 end
 
 -- Per mod: counts per stage, its features (in development onward), and its last status change (least
@@ -155,9 +156,26 @@ local function Paint(r, i, stage, values, colored)
     r.bg:SetColorTexture(c[1], c[2], c[3], i % 2 == 0 and 0.13 or 0.09)
     r.bar:SetColorTexture(c[1], c[2], c[3], 1); r.bar:Show()
     for k, fs in ipairs(r.cells) do
-        local col = k == colored and c or (k == 2 and WHITE or GREY)
+        local col = k == colored and c or (k == 3 and WHITE or GREY)
         fs:SetText(values[k]); fs:SetTextColor(col[1], col[2], col[3])
     end
+end
+-- The level cell is a button: click it for a dropdown to change the item's level.
+local function LevelCell(r, item, kind)
+    if not rawget(r, "levelBtn") then -- (rawget: the tests' stand-in frames answer any field)
+        r.levelBtn = CreateFrame("Button", nil, r)
+        r.levelBtn:SetSize(36, ROW); r.levelBtn:SetPoint("LEFT", 6, 0)
+        r.levelBtn:SetScript("OnClick", function(self) ns.LevelMenu(self, self.item, self.kind, function() Layout() end) end)
+        r.levelBtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Priority level: click to change it. The mod's session writes it into its changelog or backlog.", 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        r.levelBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    r.levelBtn.item, r.levelBtn.kind = item, kind
+    r.levelBtn:Show()
+    r.cells[1]:SetText(ns.LevelText(ns.Level(item, kind)) .. " v")
 end
 
 local Layout
@@ -201,8 +219,8 @@ end
 local function Show(v, on) v.header:SetShown(on); v.scroll:SetShown(on) end
 
 local HINTS = {
-    list = "Oldest status first; click a column to sort. Hover a row for the whole line. /mtd features opens this.",
-    backlog = "Each mod's BACKLOG.md items not done yet, waited longest first. Hover a row for the whole item.",
+    list = "Priority first (click P to change one), then oldest; click a column to sort. Hover a row for the whole line.",
+    backlog = "Each mod's BACKLOG.md items not done yet, by priority, then waited longest. Click P to change one.",
     totals = "Features count in development onward; backlog items are counted apart.",
 }
 
@@ -222,7 +240,8 @@ Layout = function()
         Headers(win.list, "list")
         local list = ns.FeatureRows(showReleased, sorting.list.key, sorting.list.desc)
         Fill(win.list, list, function(r, f, i)
-            Paint(r, i, f.status, { f.mod or f.addon, f.name, LABEL[f.status] or f.status, Day(f.at) }, 3)
+            Paint(r, i, f.status, { "", f.mod or f.addon, f.name, LABEL[f.status] or f.status, Day(f.at) }, 4)
+            LevelCell(r, f, "feature")
             r.tip = (f.name or "") .. " (" .. (f.ver or "?") .. ")\n" .. (f.text or "")
         end)
         win.empty:SetShown(#list == 0)
@@ -231,7 +250,8 @@ Layout = function()
         Headers(win.backlog, "backlog")
         local list = ns.BacklogRows(sorting.backlog.key, sorting.backlog.desc)
         Fill(win.backlog, list, function(r, b, i)
-            Paint(r, i, "backlog", { b.mod or b.addon, b.name, b.ver or "", Waited(b.at) }, 3)
+            Paint(r, i, "backlog", { "", b.mod or b.addon, b.name, b.ver or "", Waited(b.at) }, 4)
+            LevelCell(r, b, "backlog")
             r.tip = (b.name or "") .. " (" .. (b.ver or "backlog") .. ", added " .. Day(b.at) .. ")\n" .. (b.text or "")
         end)
         win.empty:SetShown(#list == 0)

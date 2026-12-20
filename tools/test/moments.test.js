@@ -142,3 +142,13 @@ test("a mod you're using right now (its window, or its test journal) lifts its t
   assert.strictEqual(g.lua(`return tostring(NS.InUse("AddonB"))`), "true", "its journal wrote a minute ago");
   assert.ok(Number(g.lua(`return NS.AddonWeight("AddonB") - NS.AddonWeight("AddonA")`)) >= 2);
 });
+
+test("a task's level shows on its row; picking another in the dropdown keeps it and sorts by it", () => {
+  const g = game();
+  g.lua(`ModTodoTasks.tasks[2].prio = 4; NS.Pop("manual")`);
+  assert.match(g.lua(`return NS.panelRows[1].level.text:GetText()`), /P3/);
+  g.lua(`NS.panelRows[1].level:Click(); wow.menu[2].func(); NS.PopupDone()`);
+  assert.match(g.lua(`return NS.panelRows[1].level.text:GetText()`), /P1/);
+  assert.strictEqual(g.lua(`local o = ModTodoDB.levels["task:A/1"]; return o.p .. " " .. o.step`), "1 1");
+  assert.strictEqual(g.lua(`return first()`), "A/1");
+});

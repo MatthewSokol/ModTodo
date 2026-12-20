@@ -136,6 +136,17 @@ local function MakeRow(i)
     r.needs:SetJustifyH("LEFT")
     r.done = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     r.done:SetPoint("TOPRIGHT", 0, 0)
+    -- its priority level: click for a dropdown to change it (kept, and reported to the mod's session)
+    r.level = CreateFrame("Button", nil, r)
+    r.level:SetSize(34, 14)
+    r.level:SetPoint("TOPRIGHT", 0, 1)
+    r.level.text = r.level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    r.level.text:SetPoint("RIGHT", 0, 0)
+    r.level:SetScript("OnClick", function(self)
+        Touch()
+        if r.task then ns.LevelMenu(self, r.task, "task", function() Layout() end) end
+    end)
+    Tip(r.level, "Priority level (P0 fire, P1 blocker, P2 required, P3 nice to have, P4 if it fits, P5+ simmering). Click to change it: the mod's session writes it into its checklist.")
     r.buttons = {}
     local x = 0
     for _, b in ipairs(BUTTONS) do
@@ -203,12 +214,15 @@ function Layout()
                 shown = "|cff55ff55Done|r|cffaaaaaa, check: " .. ns.WaitText(task) .. "|r"
             end
             r.done:SetText(DONE_TEXT[shown] or shown)
+            r.level:Hide()
             r.needs:Hide(); r.edit:Hide()
             for _, b in pairs(r.buttons) do b:Hide() end
             r.text:SetAlpha(0.5)
         else
             open = open + 1
             r.done:SetText("")
+            r.level.text:SetText(ns.LevelText(ns.Level(task, "task")) .. " v")
+            r.level:Show()
             r.text:SetAlpha(1)
             local needs = ns.DescribeNeeds(task)
             local auto = task.proof ~= nil and part ~= "a" -- the journal proves the check, part 2

@@ -176,7 +176,7 @@ test("blocking rows are queued with their tier; held tasks from the backlog-only
   run("queue.js", "add", "--addon", "AddonA", "--step", "2.5.3", "--text", "Corner");
 });
 
-test("bug re-tests come first, then rows that block a release (more with a Beta out), then the backlog", () => {
+test("untagged levels: bug re-tests and [beta] rows P1, [release] rows P2, then the backlog", () => {
   const { load } = require("./lua.js");
   const g = load({ tasks: `ModTodoTasks = { generated = 1, features = { { addon = "AddonB", name = "x", status = "beta", at = 1 } }, tasks = {
     { id = "A/1", addon = "AddonA", step = "1", rev = "r1", added = 1, text = "backlog" },
@@ -185,7 +185,8 @@ test("bug re-tests come first, then rows that block a release (more with a Beta 
     { id = "A/4", addon = "AddonA", step = "2.1.retest", rev = "r1", added = 4, text = "re-test" },
   } }` });
   g.lua(`wow.loaded.AddonA = true; wow.loaded.AddonB = true`);
-  assert.strictEqual(g.lua(`local t = {} for _, c in ipairs(NS.Candidates(NS.Snapshot("x"))) do t[#t+1] = c.task.id end return table.concat(t, ",")`), "A/4,B/3,A/2,A/1");
+  assert.strictEqual(g.lua(`local t = {} for _, c in ipairs(NS.Candidates(NS.Snapshot("x"))) do t[#t+1] = c.task.id end return table.concat(t, ",")`), "A/4,A/2,B/3,A/1",
+    "untagged levels: a bug re-test and a [beta] row P1, a [release] row P2, the backlog P3");
 });
 
 test("a tier tag can sit anywhere on the row; in a tiered checklist untagged rows are setup", () => {

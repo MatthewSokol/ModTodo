@@ -76,7 +76,7 @@ test("any column sorts both ways; Since (oldest first) is the default", () => {
   assert.strictEqual(g.lua(`return names(NS.FeatureRows(true, "mod", true))`), "Early,Done,Trying,Old,New", "Mod D..A, a mod's rows oldest first");
   // clicking headers: Feature, then Feature again (reversed); the Totals tab keeps its own order
   g.lua(`NS.ShowFeatures("manual", "list"); local h = NS.FeaturesHeads()
-    h.list[2].scripts.OnClick(); h.list[2].scripts.OnClick()
+    h.list[3].scripts.OnClick(); h.list[3].scripts.OnClick()
     NS.ShowFeatures("manual", "totals"); h.totals[8].scripts.OnClick()`);
   assert.strictEqual(g.lua(`return NS.FeaturesSorting()`), "name desc / total asc");
   assert.strictEqual(g.lua(`local mods = NS.FeatureTotals(); NS.SortRows(mods, "total", true); return mods[1].addon`), "A");
@@ -104,4 +104,25 @@ test("in development is a stage of the list; the backlog has its own tab, waited
   assert.strictEqual(g.lua(`local t = NS.FeaturesTabs(); return #t .. " " .. t[1].which .. "," .. t[2].which .. "," .. t[3].which`), "3 list,backlog,totals");
   assert.strictEqual(g.lua(`return tostring(_G.ModTodoFeaturesBacklog.shown)`), "true");
   assert.strictEqual(g.lua(`return tostring(_G.ModTodoFeaturesList.shown)`), "false");
+});
+
+test("priority levels: the lists sort by level first (untagged P3), and a level you pick in game wins until the file says the same", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, features = {
+    { addon = "A", mod = "Mod A", name = "Old", status = "dev", at = 100 },
+    { addon = "A", mod = "Mod A", name = "Urgent", status = "dev", at = 300, prio = 1 },
+    { addon = "A", mod = "Mod A", name = "Someday", status = "dev", at = 50, prio = 5 },
+  }, backlog = { { addon = "A", mod = "Mod A", name = "Idea", ver = "Later", status = "backlog", at = 50 } }, tasks = {} }` });
+  g.lua(`function names(rows) local t = {} for _, f in ipairs(rows) do t[#t+1] = f.name end return table.concat(t, ",") end`);
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(false))`), "Urgent,Old,Someday");
+  g.lua(`NS.SetLevel(ModTodoTasks.features[1], "feature", 0)`);
+  assert.strictEqual(g.lua(`return names(NS.FeatureRows(false))`), "Old,Urgent,Someday");
+  assert.match(g.lua(`local k, o = next(ModTodoDB.levels); return k .. " P" .. o.p .. " was " .. o.was`), /^feature:A\|Old P0 was 3$/);
+  // the session wrote it into the changelog: the next Tasks.lua says P0, and the override goes
+  g.lua(`ModTodoTasks.features[1].prio = 0`);
+  assert.strictEqual(g.lua(`return NS.Level(ModTodoTasks.features[1], "feature") .. " " .. tostring(next(ModTodoDB.levels))`), "0 nil");
+  // the dropdown lists P0 to P5+, the current one ticked
+  g.lua(`NS.ShowFeatures("manual", "backlog"); NS.LevelMenu(UIParent, ModTodoTasks.backlog[1], "backlog")`);
+  assert.strictEqual(g.lua(`local t = {} for _, i in ipairs(wow.menu) do t[#t+1] = (i.checked and "*" or "") .. i.text:match("P%d%+?") end return table.concat(t, " ")`), "P0 P1 P2 *P3 P4 P5+");
+  g.lua(`wow.menu[3].func()`);
+  assert.strictEqual(g.lua(`return NS.Level(ModTodoTasks.backlog[1], "backlog")`), "2");
 });

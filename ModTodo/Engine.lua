@@ -260,16 +260,80 @@ function ns.Candidates(ctx, filter)
                 local s = ns.State(task)
                 local rare = ns.IsRare(task)
                 local nudge = rare and 0 or math.min(BAD_NUDGE_MAX, (s.bad or 0) * BAD_NUDGE) -- you said Bad time to it
-                list[#list + 1] = { task = task, rank = rank + weight[a] + p0 - nudge + (rare and RARE_WEIGHT or 0) + ns.BlockWeight(task), shown = s.shown, rare = rare }
+                list[#list + 1] = { task = task, rank = rank + weight[a] + p0 - nudge + (rare and RARE_WEIGHT or 0) + ns.BlockWeight(task), shown = s.shown, rare = rare,
+                    level = ns.Level(task, "task") }
             end
         end
     end
+    -- the priority level first (P0 on top, P5+ last); within a level, how well it fits now (bug re-tests,
+    -- checks due, your Urgent mod and order, the window or place it waited for, rare chances), then least
+    -- offered, then oldest
     table.sort(list, function(a, b)
+        if a.level ~= b.level then return a.level < b.level end
         if a.rank ~= b.rank then return a.rank > b.rank end
         if a.shown ~= b.shown then return a.shown < b.shown end
         return (a.task.added or 0) < (b.task.added or 0)
     end)
     return list
+end
+
+-- ---- priority levels (P0 fire, P1 blocker, P2 required, P3 nice to have, P4 if it fits, P5+ simmering) ----
+-- A task's level comes from its checklist row ([P2]); untagged, from its kind: a bug re-test or a [beta] row
+-- P1, a [release] row P2, anything else P3. Features and backlog items carry theirs from the changelog and
+-- BACKLOG.md. A level you change in game is kept in ModTodoDB.levels and wins until the file says the same.
+ns.LEVELS = { "fire", "blocker", "required", "nice to have", "if it fits", "simmering" }
+local LEVEL_COLOR = { [0] = "ff3333", "ff8833", "ffd200", "ffffff", "aaaaaa", "777777" }
+function ns.LevelKey(item, kind)
+    if kind == "task" then return "task:" .. tostring(item.id) end
+    return kind .. ":" .. tostring(item.addon) .. "|" .. tostring(item.name)
+end
+local function FileLevel(item, kind)
+    if item.prio then return item.prio end
+    if kind == "task" then
+        local b = ns.Blocking(item)
+        if b == "bug" or b == "beta" then return 1 end
+        if b == "release" then return 2 end
+    end
+    return 3
+end
+function ns.Level(item, kind)
+    local all = ModTodoDB.levels
+    local key = all and ns.LevelKey(item, kind)
+    local o = key and all[key]
+    if o then
+        if item.prio == o.p then all[key] = nil else return o.p end -- the file caught up: yours is written
+    end
+    return FileLevel(item, kind)
+end
+function ns.LevelText(p) return string.format("|cff%sP%d%s|r", LEVEL_COLOR[math.min(p, 5)], p, p >= 5 and "+" or "") end
+-- You picked a level: kept, and reported like an answer (an [MTD] line now, harvest.js's write-back later).
+function ns.SetLevel(item, kind, p)
+    ModTodoDB.levels = ModTodoDB.levels or {}
+    local key = ns.LevelKey(item, kind)
+    if FileLevel(item, kind) == p and not item.prio then ModTodoDB.levels[key] = nil
+    else ModTodoDB.levels[key] = { p = p, t = time(), kind = kind, addon = item.addon, step = item.step, name = item.name, was = FileLevel(item, kind) } end
+    local what = kind == "task" and tostring(item.id) or (tostring(item.addon) .. " " .. kind .. " \"" .. tostring(item.name) .. "\"")
+    ns.Log("basic", what .. ": now " .. ns.LevelText(p))
+    ns.Beacon("level " .. what .. " P" .. p)
+end
+-- The dropdown: P0 to P5+, the current one ticked. onPick runs after a change.
+local levelMenu
+function ns.LevelMenu(anchor, item, kind, onPick)
+    if not levelMenu then levelMenu = CreateFrame("Frame", "ModTodoLevelMenu", UIParent, "UIDropDownMenuTemplate") end
+    UIDropDownMenu_Initialize(levelMenu, function()
+        local cur = ns.Level(item, kind)
+        for p = 0, 5 do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = ns.LevelText(p) .. "  " .. ns.LEVELS[p + 1]
+            info.checked = cur == p
+            info.func = function()
+                ns.SetLevel(item, kind, p)
+                if onPick then onPick(p) end
+            end
+            UIDropDownMenu_AddButton(info)
+        end
+    end, "MENU")
+    ToggleDropDownMenu(1, nil, levelMenu, anchor, 0, 0)
 end
 
 -- ---- batch size ----
