@@ -22,11 +22,42 @@ local STATUS_RANK = { backlog = 0, indev = 1, dev = 2, alpha = 3, beta = 4, rele
 local TABS = { { "list", "Features" }, { "backlog", "Backlog" }, { "totals", "Totals" } }
 local win
 local tab, showReleased = "list", false
--- each tab's sort: the priority level (P0 first), then the date, oldest first (on Backlog, waited longest first)
-local sorting = { list = { key = "level", desc = false }, backlog = { key = "level", desc = false }, totals = { key = "last", desc = false } }
+-- Sorting works the way most sites do: click a column to sort by it, and the order you had before breaks
+-- its ties (the column clicked last wins, the earlier ones follow in the order they were clicked); click
+-- it again to reverse. A column's first click: P0 first, A to Z, newest first for dates, highest first
+-- for counts. The arrow: up is P0 first, A to Z, newest first, lowest first. Each tab's sort is kept in
+-- ModTodoDB.sorts; Default goes back to priority, then oldest (Totals: least recent change first).
+local DATE_KEYS = { at = true, last = true }
+local COUNT_KEYS = { backlog = true, indev = true, dev = true, alpha = true, beta = true, released = true, total = true }
+local DEFAULT_SORT = { list = { { "level", false } }, backlog = { { "level", false } }, totals = { { "last", false } } }
+local MAX_KEYS = 4
+local function FirstDesc(k) return (DATE_KEYS[k] or COUNT_KEYS[k]) and true or false end
+local function Up(k, desc) if DATE_KEYS[k] then return desc end return not desc end
+local function SortKeys(which)
+    local saved = ModTodoDB and ModTodoDB.sorts and ModTodoDB.sorts[which]
+    if type(saved) == "table" and saved[1] then return saved end
+    local out = {}
+    for i, k in ipairs(DEFAULT_SORT[which]) do out[i] = { k[1], k[2] } end
+    return out
+end
+local function IsDefault(which) return not (ModTodoDB and ModTodoDB.sorts and ModTodoDB.sorts[which]) end
+local function ClickSort(which, key)
+    local keys = SortKeys(which)
+    if keys[1][1] == key then keys[1][2] = not keys[1][2]
+    else
+        for i = #keys, 1, -1 do if keys[i][1] == key then table.remove(keys, i) end end
+        table.insert(keys, 1, { key, FirstDesc(key) })
+        while #keys > MAX_KEYS do table.remove(keys) end
+    end
+    ModTodoDB.sorts = ModTodoDB.sorts or {}
+    ModTodoDB.sorts[which] = keys
+end
+ns.FeaturesClickSort = ClickSort
 
--- Sort rows by one field, ascending or descending; ties go by date, then mod, then name.
+-- Sort rows by one field (key, desc) or several ({ { key, desc }, ... }, the first wins); ties go by date
+-- (oldest first), then mod, then name.
 function ns.SortRows(list, key, desc, kind)
+    local keys = type(key) == "table" and key or { { key or "level", desc and true or false } }
     local function val(x, k)
         local v = x[k]
         if k == "level" then return kind and ns.Level(x, kind) or 3 end
@@ -35,8 +66,10 @@ function ns.SortRows(list, key, desc, kind)
         return v or 0
     end
     table.sort(list, function(a, b)
-        local va, vb = val(a, key), val(b, key)
-        if va ~= vb then if desc then return va > vb end return va < vb end
+        for _, s in ipairs(keys) do
+            local va, vb = val(a, s[1]), val(b, s[1])
+            if va ~= vb then if s[2] then return va > vb end return va < vb end
+        end
         for _, k in ipairs({ "at", "last", "mod", "name" }) do
             local ta, tb = val(a, k), val(b, k)
             if ta ~= tb then return ta < tb end
@@ -181,11 +214,12 @@ end
 local Layout
 local UP, DOWN = " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up:14|t", " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14|t"
 local function Headers(v, which)
-    local s = sorting[which]
+    local s = SortKeys(which)[1]
     for i, b in ipairs(v.heads) do
         local c = v.cols[i]
-        b.label:SetText(c[1] .. (c[3] == s.key and (s.desc and DOWN or UP) or ""))
+        b.label:SetText(c[1] .. (c[3] == s[1] and (Up(s[1], s[2]) and UP or DOWN) or ""))
     end
+    win.default:SetShown(not IsDefault(which))
 end
 
 local function View(name, cols, which)
@@ -198,13 +232,11 @@ local function View(name, cols, which)
         b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         b.label:SetPoint("LEFT", 6, 0); b.label:SetWidth(c[2] - 10); b.label:SetJustifyH("LEFT"); b.label:SetWordWrap(false)
-        b:SetScript("OnClick", function()
-            local s = sorting[which]
-            if s.key == c[3] then s.desc = not s.desc else s.key, s.desc = c[3], false end
-            Layout()
-        end)
+        b:SetScript("OnClick", function() ClickSort(which, c[3]); Layout() end)
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Sort by " .. c[1] .. "; click again to reverse.", 1, 1, 1, 1, true); GameTooltip:Show()
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Sort by " .. c[1] .. "; click again to reverse. The order you had before breaks ties.", 1, 1, 1, 1, true)
+            GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         v.heads[i], x = b, x + c[2]
@@ -219,8 +251,8 @@ end
 local function Show(v, on) v.header:SetShown(on); v.scroll:SetShown(on) end
 
 local HINTS = {
-    list = "Priority first (click P to change one), then oldest; click a column to sort. Hover a row for the whole line.",
-    backlog = "Each mod's BACKLOG.md items not done yet, by priority, then waited longest. Click P to change one.",
+    list = "Click a column to sort by it (the order before breaks ties), again to reverse. Click P to change one.",
+    backlog = "Each mod's BACKLOG.md items not done yet. Click a column to sort by it; click P to change one.",
     totals = "Features count in development onward; backlog items are counted apart.",
 }
 
@@ -238,7 +270,7 @@ Layout = function()
     RefreshTabs()
     if tab == "list" then
         Headers(win.list, "list")
-        local list = ns.FeatureRows(showReleased, sorting.list.key, sorting.list.desc)
+        local list = ns.FeatureRows(showReleased, SortKeys("list"))
         Fill(win.list, list, function(r, f, i)
             Paint(r, i, f.status, { "", f.mod or f.addon, f.name, LABEL[f.status] or f.status, Day(f.at) }, 4)
             LevelCell(r, f, "feature")
@@ -248,7 +280,7 @@ Layout = function()
         win.empty:SetText(#ns.Features() == 0 and "No features yet: run tools/features.js." or "Everything is released.")
     elseif tab == "backlog" then
         Headers(win.backlog, "backlog")
-        local list = ns.BacklogRows(sorting.backlog.key, sorting.backlog.desc)
+        local list = ns.BacklogRows(SortKeys("backlog"))
         Fill(win.backlog, list, function(r, b, i)
             Paint(r, i, "backlog", { "", b.mod or b.addon, b.name, b.ver or "", Waited(b.at) }, 4)
             LevelCell(r, b, "backlog")
@@ -261,7 +293,7 @@ Layout = function()
         local mods, all = ns.FeatureTotals()
         local list = {}
         for _, m in ipairs(mods) do list[#list + 1] = m end
-        ns.SortRows(list, sorting.totals.key, sorting.totals.desc) -- the mods only: the summary rows stay below
+        ns.SortRows(list, SortKeys("totals")) -- the mods only: the summary rows stay below
         -- the total, then the newest, median and oldest of the mods' last changes, each on its own row
         list[#list + 1] = all
         if all.newest then
@@ -350,6 +382,16 @@ local function Build()
     local done = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     done:SetSize(80, 22); done:SetPoint("BOTTOMRIGHT", -PAD, 10); done:SetText("Done")
     done:SetScript("OnClick", function() win:Hide() end)
+    -- back to the default order, shown only when the tab is sorted another way
+    win.default = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    win.default:SetSize(110, 22); win.default:SetPoint("RIGHT", done, "LEFT", -6, 0); win.default:SetText("Default order")
+    win.default:SetScript("OnClick", function() if ModTodoDB.sorts then ModTodoDB.sorts[tab] = nil end; Layout() end)
+    win.default:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(tab == "totals" and "Back to least recent change first." or "Back to priority first (P0 at the top), then oldest.", 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    win.default:SetScript("OnLeave", function() GameTooltip:Hide() end)
     Tabs()
     -- the login tests wait while this is open, and still come once it closes
     win:SetScript("OnHide", function() if ns.loginAt then ns.loginAt = math.max(ns.loginAt, GetTime() + 5) end end)
@@ -396,7 +438,13 @@ end
 -- for the tests: the header buttons, the tabs, and the sort of each tab
 function ns.FeaturesHeads() return { list = win and win.list.heads, backlog = win and win.backlog.heads, totals = win and win.totals.heads } end
 function ns.FeaturesTabs() return win and win.tabs end
-function ns.FeaturesSorting()
-    return string.format("%s %s / %s %s", sorting.list.key, sorting.list.desc and "desc" or "asc",
-        sorting.totals.key, sorting.totals.desc and "desc" or "asc")
+function ns.FeaturesSorting(which)
+    local function one(w)
+        local parts = {}
+        for _, s in ipairs(SortKeys(w)) do parts[#parts + 1] = s[1] .. (Up(s[1], s[2]) and " up" or " down") end
+        return table.concat(parts, ", ")
+    end
+    if which then return one(which) end
+    return one("list") .. " / " .. one("totals")
 end
+function ns.FeaturesDefault() return win and win.default end

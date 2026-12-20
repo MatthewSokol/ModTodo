@@ -78,7 +78,7 @@ test("any column sorts both ways; Since (oldest first) is the default", () => {
   g.lua(`NS.ShowFeatures("manual", "list"); local h = NS.FeaturesHeads()
     h.list[3].scripts.OnClick(); h.list[3].scripts.OnClick()
     NS.ShowFeatures("manual", "totals"); h.totals[8].scripts.OnClick()`);
-  assert.strictEqual(g.lua(`return NS.FeaturesSorting()`), "name desc / total asc");
+  assert.strictEqual(g.lua(`return NS.FeaturesSorting()`), "name down, level up / total down, last down");
   assert.strictEqual(g.lua(`local mods = NS.FeatureTotals(); NS.SortRows(mods, "total", true); return mods[1].addon`), "A");
 });
 
@@ -129,4 +129,36 @@ test("priority levels: the lists sort by level first (untagged P3); a level you 
   // the session wrote it into BACKLOG.md: the next Tasks.lua says P2, and the override goes
   g.lua(`ModTodoTasks.backlog[1].prio = 2`);
   assert.strictEqual(g.lua(`return NS.Level(ModTodoTasks.backlog[1], "backlog") .. " " .. tostring(next(ModTodoDB.levels))`), "2 nil");
+});
+
+test("sorting like most sites: click Mod, Since twice, then P gives P0 first, then oldest, then Mod A to Z; kept, and Default resets", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, features = {
+    { addon = "B", mod = "Mod B", name = "b-new-p2", status = "beta", at = 300, prio = 2 },
+    { addon = "A", mod = "Mod A", name = "a-old-p2", status = "beta", at = 100, prio = 2 },
+    { addon = "B", mod = "Mod B", name = "b-old-p2", status = "beta", at = 100, prio = 2 },
+    { addon = "C", mod = "Mod C", name = "c-new-p1", status = "dev", at = 400, prio = 1 },
+    { addon = "A", mod = "Mod A", name = "a-mid-p1", status = "dev", at = 200, prio = 1 },
+  } }` });
+  g.lua(`function names(rows) local t = {} for _, f in ipairs(rows) do t[#t+1] = f.name end return table.concat(t, ",") end
+    NS.ShowFeatures("manual", "list")`);
+  const rows = () => g.lua(`return names(NS.FeatureRows(false, ModTodoDB.sorts and ModTodoDB.sorts.list))`);
+  assert.strictEqual(rows(), "a-mid-p1,c-new-p1,a-old-p2,b-old-p2,b-new-p2", "default: P0 first, then oldest");
+  assert.strictEqual(g.lua(`return tostring(NS.FeaturesDefault():IsShown())`), "false");
+  const click = (i) => g.lua(`NS.FeaturesHeads().list[${i}].scripts.OnClick()`);
+  click(2); // Mod: A to Z
+  assert.strictEqual(g.lua(`return NS.FeaturesSorting("list")`), "mod up, level up");
+  click(5); // Since: newest first
+  assert.strictEqual(g.lua(`return NS.FeaturesSorting("list")`), "at up, mod up, level up");
+  assert.strictEqual(rows(), "c-new-p1,b-new-p2,a-mid-p1,a-old-p2,b-old-p2");
+  click(5); // again: oldest first
+  click(1); // P: P0 first
+  assert.strictEqual(g.lua(`return NS.FeaturesSorting("list")`), "level up, at down, mod up");
+  assert.strictEqual(rows(), "a-mid-p1,c-new-p1,a-old-p2,b-old-p2,b-new-p2");
+  assert.match(g.lua(`return NS.FeaturesHeads().list[1].label:GetText()`), /^P .*ScrollUp/);
+  assert.strictEqual(g.lua(`return NS.FeaturesHeads().list[5].label:GetText()`), "Since", "only the first column gets an arrow");
+  assert.strictEqual(g.lua(`return tostring(NS.FeaturesDefault():IsShown())`), "true");
+  // kept for the next session; the Backlog tab keeps its own
+  assert.strictEqual(g.lua(`return #ModTodoDB.sorts.list .. " " .. tostring(ModTodoDB.sorts.backlog)`), "3 nil");
+  g.lua(`NS.FeaturesDefault().scripts.OnClick()`);
+  assert.strictEqual(g.lua(`return NS.FeaturesSorting("list") .. " " .. tostring(ModTodoDB.sorts.list)`), "level up nil");
 });
