@@ -29,12 +29,16 @@ const git = (dir, a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", tim
 // release -> null (promoted, no Beta waiting); a prerelease named "(Alpha)" -> { tag, alpha: true }; no GitHub
 // release -> { tag, unknown: true }.
 // MODTODO_GH_RELEASES='{"<repo dir name>":[{tagName,name,isPrerelease,publishedAt}]}' stands in for gh (tests).
-// A repo's GitHub releases with a plain vX.Y.Z tag ([] without gh, offline or no remote).
+// A repo's GitHub releases with a plain vX.Y.Z tag ([] without gh, offline or no remote). A prerelease
+// tagged vX.Y.Z-alpha or vX.Y.Z-alphaN counts as vX.Y.Z's alpha, as if named "(Alpha)".
+const ALPHA_TAG = /^(v\d+\.\d+\.\d+)-alpha\d*$/i;
 function releases(dir) {
   try {
     return (process.env.MODTODO_GH_RELEASES ? JSON.parse(process.env.MODTODO_GH_RELEASES)[path.basename(dir)] || []
       : JSON.parse(execFileSync("gh", ["release", "list", "--limit", "50", "--json", "tagName,name,isPrerelease,publishedAt"],
-        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }))).filter((r) => PLAIN.test(r.tagName));
+        { cwd: dir, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] })))
+      .map((r) => { const m = ALPHA_TAG.exec(r.tagName); return m && r.isPrerelease ? { ...r, tagName: m[1], name: `${r.name || ""} (Alpha)` } : r; })
+      .filter((r) => PLAIN.test(r.tagName));
   } catch { return []; }
 }
 const isAlpha = (r) => /\(Alpha\)/i.test(r.name || ""); // "<Name> vX.Y.Z (Alpha)": never a Beta

@@ -144,3 +144,9 @@ test("when git can't tell (a commit or tag not in the repo), the describe's own 
   assert.strictEqual(kind("candidate/v1.3.0"), "beta", "the Beta's candidate tag, gone from the repo");
   assert.strictEqual(kind("candidate/v1.5.0"), null, "a candidate the repo doesn't have");
 });
+
+test("a prerelease tagged vX.Y.Z-alphaN is vX.Y.Z's alpha, whatever its name", () => {
+  const r = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, "..", "ready.js"), "--json"], { encoding: "utf8",
+    env: { ...env, MODTODO_GH_RELEASES: JSON.stringify({ RepoA: [{ tagName: "v1.3.0-alpha1", name: "Addon A 1.3.0-alpha1", isPrerelease: true, publishedAt: ago(30) }] }) } }))[0];
+  assert.deepStrictEqual([r.beta, r.alpha, r.deadline, r.missing[0]], [null, "v1.3.0", null, "alpha only, no Beta yet"]);
+});
