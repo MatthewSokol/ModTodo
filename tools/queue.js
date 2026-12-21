@@ -153,6 +153,8 @@ if (cmd === "add") {
   if (!o.why) fail("--why is required: why this row isn't a play test");
   const t = find(q, o) || q.tasks[q.tasks.push({ id: `${o.addon}/${o.step}`, addon: o.addon, step: o.step }) - 1];
   t.status = "skipped"; t.why = o.why;
+  const row = rowFor(o.addon, o.step); // its row's level, so checklists.js doesn't call it stale
+  if (row && row.prio !== undefined) t.prio = row.prio;
   changed = true;
   console.log(`${t.id}: skipped (${o.why})`);
 } else if (cmd === "remove" || cmd === "done" || cmd === "reopen") {

@@ -223,6 +223,14 @@ test("sync keeps a unit's 2.2.<PR>.n tasks while that PR is open, and retires th
   assert.match(sync({ "RepoA#53": "MERGED", "RepoA#58": "CLOSED" }), /AddonA\/2\.53\.1: removed \(row gone\)/);
 });
 
+test("queue skip takes the row's level, so the skipped task isn't stale", () => {
+  fs.writeFileSync(path.join(code, "RepoA", "TESTING.md"), "- [ ] 1.9 [beta] [P1] Setup: a clean profile\n");
+  run("queue.js", "skip", "--addon", "AddonA", "--step", "1.9", "--why", "setup");
+  const t = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((x) => x.id === "AddonA/1.9");
+  assert.strictEqual(t.prio, 1);
+  assert.doesNotMatch(run("checklists.js", "--addon", "AddonA"), /AddonA\/1\.9 \(row prio\)/);
+});
+
 test("queue add --mins and queue time set the estimate without making the task new", () => {
   run("queue.js", "add", "--addon", "AddonA", "--step", "2.4.1", "--text", "Do it", "--check", "Check it", "--mins", "4", "--check-mins", "0.5");
   const rev = () => JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((t) => t.id === "AddonA/2.4.1").rev;

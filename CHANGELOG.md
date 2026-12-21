@@ -32,6 +32,7 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 - **Your mod order counts all the way down:** the top three mods' tests get a stronger lift, every other mod you ordered a small one (so a vendor offers your #5's vendor tests before your #12's), and an Urgent mod now beats even your top mod's test for the window you opened.
 
 ### Fixed
+- **Skipped rows no longer show as stale:** `queue.js skip` takes the row's priority level, so `checklists.js` doesn't list a freshly skipped setup row as "stale (row prio)" until the next sync.
 - **Alphas tagged `vX.Y.Z-alpha1`:** a GitHub prerelease tagged that way now counts as that version's alpha (not "not released" in the feature list, and no Beta deadline in `ready.js`), like one named "(Alpha)".
 - **Rows only on open PRs, numbered another way:** `queue.js add --pr 53,54` names the PRs a row comes from, and `checklists.js sync` keeps the task while one of them is open, so a checklist numbered `2.<PR>.n` (not `2.2.<PR>.n`) no longer loses its queued tests before the PR merges.
 - **Queue writes from many sessions at once:** `queue.js`, `checklists.js sync` and `harvest.js` hold a lock while they change the shared queue and write it through a temp file, and sync and harvest apply their changes to the newest queue (only while a task is still the same revision), so one session's sync can no longer wipe another's levels or adds. `sync` also carries a row's level onto skipped tasks.
