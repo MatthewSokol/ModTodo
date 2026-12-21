@@ -27,6 +27,7 @@ function ns.PrioDue()
 end
 
 function ns.PriorityShown() return win ~= nil and win:IsShown() end
+function ns.PriorityFrame() return win end
 
 -- The prediction for a mod (score, downloads, touched), or nil.
 function ns.Predicted(addon)

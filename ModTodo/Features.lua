@@ -85,6 +85,7 @@ end
 function ns.Features() return (ModTodoTasks and ModTodoTasks.features) or {} end
 function ns.Backlog() return (ModTodoTasks and ModTodoTasks.backlog) or {} end
 function ns.FeaturesShown() return win ~= nil and win:IsShown() end
+function ns.FeaturesFrame() return win end
 local function Day(t) return (t and t > 0) and date("%Y-%m-%d", t) or "-" end
 local function Waited(t)
     if not t or t <= 0 then return "-" end

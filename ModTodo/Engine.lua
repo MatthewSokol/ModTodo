@@ -444,7 +444,7 @@ end
 -- desktop sees it within minutes instead of at logout. Nothing else in the log is read.
 local beaconOn = false
 function ns.Beacon(msg)
-    if not ns.Opt("chatLog") or not LoggingChat then return end
+    if ns.demo or not ns.Opt("chatLog") or not LoggingChat then return end -- the demo tour's answers aren't real
     if not beaconOn then
         beaconOn = true
         if not LoggingChat() then

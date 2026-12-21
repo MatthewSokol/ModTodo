@@ -92,7 +92,7 @@ Layout = function()
     for i = #list + 1, #win.rows do win.rows[i]:Hide() end
     win.content:SetHeight(math.max(1, #list) * ROW)
     win.empty:SetShown(#list == 0)
-    win.demoMark:SetShown(demo ~= nil and not (ModTodoDB and ModTodoDB.demoShots))
+    win.demoMark:SetShown(demo ~= nil and not ns.demoShots)
 end
 
 local function Build()

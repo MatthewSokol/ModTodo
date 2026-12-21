@@ -149,6 +149,7 @@ local function Build()
     frame:SetScript("OnShow", function() for _, r in ipairs(refreshers) do r() end end)
 end
 
+function ns.SettingsFrame() return frame end
 ns.commands.settings = { help = "settings (also /mtd options)", fn = function()
     if not frame then Build() end
     if frame:IsShown() then frame:Hide() else frame:Show() end

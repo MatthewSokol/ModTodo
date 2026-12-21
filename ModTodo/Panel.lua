@@ -340,5 +340,7 @@ function ns.PanelResume()
 end
 
 function ns.PanelShown() return panel ~= nil and panel:IsShown() end
+function ns.PanelFrame() return panel end
+function ns.ClosePanel() if panel and panel:IsShown() then Close("demo") end end -- the demo tour moving on
 ns.panelRows = rows -- for the tests
 function ns.PanelTitleText() return title and title:GetText() end
