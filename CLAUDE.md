@@ -46,3 +46,17 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 - The user orders their mods for the next rollout in game (once a day, one can be Urgent). `harvest.js` prints that order last: when choosing what to work on or release next, follow it.
 - After the user plays: `node ~/code/ModTodo/tools/harvest.js --addon <Folder>`. Its "Write back to the checklist" list says what to do to each row, in that mod's own session (each mod's checklist is written only by its session): tick, tick + note (Passed, but: tick the row, and the note is a new problem of its own), add problem (Failed, with the note), fix needs (Wrong scenario: fix the needs and `add` it again), check journal. Then `checklists.js sync`.
 - While the user plays: `node ~/code/ModTodo/tools/chatlog.js --wait --addon <Folder>` as a background task exits on the next `[MTD]` answer line from the chat log, so a Failed can be worked on before logout. It reads only `[MTD]` lines, never other chat.
+
+## Demo
+
+`Demo.lua`: `/mtd demo` swaps `ModTodoTasks` and `ModTodoDB` for made-up data and a throwaway copy, and puts them back at End tour, `/mtd demo off`, combat, a real mailbox/AH/vendor/bank, or `PLAYER_LOGOUT` (before the game saves). While it runs, no popups of the user's own, no `[MTD]` lines. `/mtd demo shots` (dev builds only: `DemoShots.lua` in the TOC's do-not-package block, left out by `tools/package.js`) hides the DEMO marks.
+
+| Step | Shows | Screenshot | Needs |
+|---|---|---|---|
+| popup | the test popup with three made-up tests (a bug re-test, BLOCKS BETA, BLOCKS RELEASE) | `docs/screenshots/popup.png` | any character, out of combat, away from a mailbox, AH, vendor or bank (opening one ends the tour) |
+| answers | the same popup; the tour explains the answers | none | as above |
+| tests | `/mtd tasks` with six made-up tests | `docs/screenshots/tests-window.png` | as above |
+| features | `/mtd features`, Features tab | `docs/screenshots/features.png` | as above |
+| priority | the daily priority window | `docs/screenshots/priority.png` | as above |
+| settings | `/mtd settings` | none | as above |
+| start | how to begin for real (no frame) | none | none |

@@ -5,6 +5,9 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 ## [Unreleased]
 
 ### Added
+- **Demo tour:** `/mtd demo` shows Mod Todo with made-up mods and tests in its real popup and windows, step by step (Back, Next, End tour), with a DEMO mark above each. Nothing is saved, no `[MTD]` lines are written, and your own tests wait until the tour ends; a real mailbox, auction house, vendor or bank, combat, a `/reload` or logging out ends it.
+- **Welcome and What's new:** a small popup once after a fresh install or an update, with the highlights since the version you last saw and a Take the tour button. `/mtd whatsnew` shows it again.
+- **Works for anyone:** the tools read their folders and checklist file names from `modtodo.config.json`; `docs/tools.md` documents every tool; `examples/SampleMod` is a tiny addon to try it on; a release zip ships with an empty task list.
 - **LagLens reports (optional):** with LagLens installed, Mod Todo counts its ticks, rarity scans, rankings and proof checks, and gives its state (tests loaded, whether a popup or any Mod Todo window is open, slowest tick in the last minute) to each lag snapshot and `/laglens api`. No names or test text. Nothing changes without LagLens.
 - **Tests window (`/mtd tasks`):** every open test with its level, mod, text, tier, how well it fits right now, when it was queued and how often it was offered. Sort it like the Features tab (Default order: priority, then fit), tick "Show answered and snoozed" to see the rest, and click a test to get its popup now, even out of order. Popups still come by priority, then fit.
 - **Sort by several columns, like most sites:** on the Features, Backlog and Totals tabs, click a column to sort by it; the order you had before breaks its ties, and a second click reverses it. The first click puts P0, A, the newest or the highest first. Each tab keeps its sort between sessions, and Default order goes back to priority first, then oldest.

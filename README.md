@@ -37,10 +37,14 @@ Mod Todo has two halves. The addon offers your tests in game. Node tools on your
 
 ## Commands
 
+New here? Type `/mtd demo` for a two-minute tour with made-up tests: it shows the popup and every window, and saves nothing.
+
 `/mtd` (or `/modtodo`):
 
 | Command | Does |
 |---|---|
+| `/mtd demo` | A tour of Mod Todo with made-up tests (`next`, `back`, `off`, or a step: `tests`, `features`, `priority`, `settings`) |
+| `/mtd whatsnew` | What's new in this version, with Take the tour |
 | `/mtd now` | Show tests that fit right now (also a keybinding) |
 | `/mtd list` | List open tasks and whether each fits right now |
 | `/mtd status` | When the next popup is due, the learned batch size, and counts |
