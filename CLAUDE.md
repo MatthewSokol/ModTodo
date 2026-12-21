@@ -1,6 +1,10 @@
 # Mod Todo
 
-Private WoW addon (Forever 16001 and Classic Era 11509): an in-game to-do list of tests for the user's other addons, offered at natural moments. The addon lives in `ModTodo/`; `README.md` documents it. **Private:** never publish it to CurseForge, Wago or WoWInterface; zips go only to the user's helpers.
+WoW addon (Forever 16001 and Classic Era 11509): an in-game to-do list of tests for the user's other addons, offered at natural moments. The addon lives in `ModTodo/`; `README.md` documents it.
+
+**Going public (2026-12-21):** the user said "ok ship it" to making Mod Todo a public GitHub repo, the core of an agentic mod development toolbox, and confirmed it here ("Yes, go ahead"). Not on CurseForge, Wago or WoWInterface. First generalize it (config file, empty data, one sample mod, tools documented) and run a privacy scan (files, full history, issues, PRs, every image through OCR). The repo stays private until the user approves the scan results.
+
+**Demo tour and What's new:** `/mtd demo` and the welcome and What's new popups (the user chose this on 2026-12-21). The demo shows made-up sample tasks only.
 
 ## Workflow
 
