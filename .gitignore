@@ -2,3 +2,4 @@ dist/
 .devroutine/out/
 ModTodo/Tasks.lua
 node_modules/
+modtodo.config.json

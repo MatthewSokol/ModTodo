@@ -1,0 +1,6 @@
+{
+  "codeDir": "~/code",
+  "wowRoot": "C:\\Program Files (x86)\\World of Warcraft",
+  "checklistFiles": ["TESTING.md", "docs/release-checklist.md", "docs/RELEASE.md"],
+  "priorityScript": ""
+}

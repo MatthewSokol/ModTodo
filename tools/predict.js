@@ -3,12 +3,12 @@
 // The daily priority window starts from it; priority.js learns from the order you save (ModTodoDB.prio).
 // If the script fails or its file is missing, the window keeps your last order.
 const fs = require("fs");
-const os = require("os");
+
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const FILE = process.env.MODTODO_PRIORITY || path.join(os.homedir(), ".claude", "wow-mod-priority", "priority.json");
-const SCRIPT = process.env.MODTODO_PRIORITY_SCRIPT ?? path.join(os.homedir(), ".claude", "skills", "wow-mod-dev", "scripts", "priority.js");
+const FILE = require("./config").priorityFile;
+const SCRIPT = require("./config").priorityScript;
 
 // Ask priority.js for fresh predictions. Never throws: a failure only means the last file (or none) is used.
 function runPredictions(log = console.log) {

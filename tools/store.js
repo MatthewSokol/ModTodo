@@ -3,9 +3,10 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
+const config = require("./config");
+
 const REPO = path.join(__dirname, "..");
-const DATA = process.env.MODTODO_DATA ||
-  path.join(process.env.LOCALAPPDATA || path.join(require("os").homedir(), ".local", "share"), "wow-mod-dev", "modtodo");
+const DATA = config.dataDir;
 const QUEUE = path.join(DATA, "queue.json");
 const FEATURES = path.join(DATA, "features.json"); // written by tools/features.js
 const readCache = (k) => { try { return JSON.parse(fs.readFileSync(FEATURES, "utf8"))[k] || []; } catch { return []; } };
@@ -82,7 +83,7 @@ const revOf = (t) => crypto.createHash("sha1").update(JSON.stringify(t.check ? [
 
 // WoW client folders that have ModTodo installed.
 function wowRoots() {
-  if (process.env.WOW_ROOT) return [process.env.WOW_ROOT].filter((r) => fs.existsSync(r)); // only that one
+  if (config.wowRoot) return [config.wowRoot].filter((r) => fs.existsSync(r)); // only that one
   const roots = [];
   roots.push("C:\\Program Files (x86)\\World of Warcraft", "C:\\Program Files\\World of Warcraft");
   return roots.filter((r) => fs.existsSync(r));
@@ -126,7 +127,7 @@ const FIELDS = ["id", "addon", "step", "rev", "added", "text", "needs", "proof",
 // The user's own addons: every git repo directly under ~/code (or MODTODO_CODE) with an addon folder
 // whose TOC matches it (Repo/Addon/Addon.toc). Folders starting with _ or . are skipped. The priority
 // window lists all of them, tests or not.
-const CODE = process.env.MODTODO_CODE || path.join(require("os").homedir(), "code");
+const CODE = config.codeDir;
 const lastCommit = (dir, sub) => {
   try {
     return Number(require("child_process").execFileSync("git", ["log", "-1", "--format=%ct", "--", sub],

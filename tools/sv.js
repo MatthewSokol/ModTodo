@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const DEFAULT_WOW = "C:\\Program Files (x86)\\World of Warcraft\\_forever_";
+const DEFAULT_WOW = path.join(require("./config").wowRoot || "C:\\Program Files (x86)\\World of Warcraft", "_forever_");
 
 function parseLuaAssignments(src) {
   let i = 0;

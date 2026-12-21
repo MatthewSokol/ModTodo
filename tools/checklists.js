@@ -18,7 +18,7 @@ const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const { myMods, readQueue, patchQueue, buildTasks } = require("./store.js");
 
-const FILES = ["TESTING.md", "docs/release-checklist.md", "docs/RELEASE.md"];
+const FILES = require("./config").checklistFiles;
 const SETUP = /<env>|wow-env|profile (clean|upgrade|disable|only|zip)|snapshot|\.zip\b|pipeline\.js|CurseForge|Wago|WoWInterface|release-check|\bthe gate\b/i;
 
 const sig = (text) => crypto.createHash("sha1").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 8);
