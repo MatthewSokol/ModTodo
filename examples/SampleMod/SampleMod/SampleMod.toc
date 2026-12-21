@@ -1,0 +1,7 @@
+## Interface: 11509, 16001
+## Title: Sample Mod
+## Notes: A tiny addon that shows how Mod Todo reads a mod's checklist.
+## Version: @project-version@
+## SavedVariables: SampleModDB
+
+SampleMod.lua
