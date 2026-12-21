@@ -1,6 +1,6 @@
 ## Interface: 16001, 11509
 ## Title: Mod Todo
-## Notes: Private: offers your addon tests at natural moments while you play.
+## Notes: Offers your addon tests at natural moments while you play.
 ## Author: ViperXpyro
 ## Version: @project-version@
 ## SavedVariables: ModTodoDB

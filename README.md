@@ -1,8 +1,10 @@
 # Mod Todo
 
-A private, in-game to-do list of addon tests. It waits for moments when you're naturally free or in the right place, then offers one to five tests that fit that moment: "you just opened a mailbox, try mailing a stack", or "you're on your mage out in the wild, try conjuring".
+An in-game to-do list of tests for the addons you develop. It waits for moments when you're naturally free or in the right place, then offers one to five tests that fit that moment: "you just opened a mailbox, try mailing a stack", or "you're on your mage out in the wild, try conjuring".
 
 Built for WoW Forever (interface 16001) and Classic Era (11509).
+
+Mod Todo has two halves. The addon offers your tests in game. Node tools on your computer turn your mods' checklists into tests and read your answers back. Start with [docs/tools.md](docs/tools.md), and try it on the sample mod in [examples/SampleMod](examples/SampleMod).
 
 ## How it works
 
@@ -51,4 +53,4 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 
 ## For helpers
 
-Install the zip you were sent; it includes the tasks. After playing, either send the `WTF\Account\<account>\SavedVariables\ModTodo.lua` file, or type `/mtd export` and paste the text.
+Install the zip you were sent; it includes the tasks. (A zip from the GitHub releases page has an empty task list: fill it with `tools/build-tasks.js`.) After playing, either send the `WTF\Account\<account>\SavedVariables\ModTodo.lua` file, or type `/mtd export` and paste the text.

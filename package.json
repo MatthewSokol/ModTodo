@@ -1,10 +1,9 @@
 {
   "name": "modtodo",
   "version": "1.0.0",
-  "description": "A private, in-game to-do list of addon tests. It waits for moments when you're naturally free or in the right place, then offers one to five tests that fit that moment: \"you just opened a mailbox, try mailing a stack\", or \"you're on your mage out in the wild, try conjuring\".",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "description": "An in-game to-do list of tests for the addons you develop. It waits for moments when you're naturally free or in the right place, then offers one to five tests that fit that moment: \"you just opened a mailbox, try mailing a stack\", or \"you're on your mage out in the wild, try conjuring\".",
+    "scripts": {
+    "test": "node --test tools/test/"
   },
   "repository": {
     "type": "git",
@@ -12,7 +11,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/MatthewSokol/ModTodo/issues"
