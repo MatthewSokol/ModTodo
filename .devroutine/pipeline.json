@@ -28,20 +28,27 @@
     "changeTests": [
       "node --test tools/test/"
     ],
-    "package": [],
-    "verifyPackage": []
+    "package": [
+      "node tools/package.js {version}"
+    ],
+    "verifyPackage": [
+      "node --test tools/test/package.test.js"
+    ]
   },
-  "artifacts": [],
+  "artifacts": [
+    "dist/ModTodo-{version}.zip"
+  ],
   "deploy": [
     {
       "title": "Push the release tag",
       "run": "git push origin {tag}",
-      "mode": "github",
-      "note": "Private addon: no public upload."
+      "mode": "github"
     },
     {
-      "title": "Send the zip to helpers",
-      "manual": "Send {artifacts} only to the people helping test. Never upload it to CurseForge, Wago or WoWInterface."
+      "title": "Attach the zip to the GitHub release",
+      "run": "gh release create {tag} {artifacts} --title \"Mod Todo {version}\" --notes-file .devroutine/out/notes.md",
+      "mode": "github",
+      "note": "GitHub only: never CurseForge, Wago or WoWInterface."
     }
   ],
   "intake": [
