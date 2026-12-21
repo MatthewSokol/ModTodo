@@ -4,6 +4,7 @@
 ## Author: ViperXpyro
 ## Version: @project-version@
 ## SavedVariables: ModTodoDB
+## OptionalDeps: LagLens
 ## IconTexture: Interface\AddOns\ModTodo\Icon
 ## X-License: MIT
 
@@ -16,6 +17,7 @@ Panel.lua
 Priority.lua
 Features.lua
 TestsWindow.lua
+LagLensReports.lua
 Moments.lua
 Settings.lua
 Tests.lua
