@@ -5,6 +5,24 @@ local tests = {}
 local function T(name, fn) tests[#tests + 1] = { name = name, fn = fn } end
 local function eq(a, b, what) if a ~= b then error((what or "value") .. ": got " .. tostring(a) .. ", want " .. tostring(b), 0) end end
 
+T("whatsnew.table", function()
+    local prev
+    for i, e in ipairs(ns.WhatsNew) do
+        eq(tostring(e.v):match("^%d+%.%d+%.%d+$") ~= nil, true, "entry " .. i .. " version " .. tostring(e.v))
+        if prev then eq(ns.VersionNewer(prev, e.v), true, prev .. " before " .. e.v) end
+        eq(#e >= 1 and #e <= 3, true, e.v .. " has 1 to 3 lines")
+        for _, l in ipairs(e) do eq(#l <= 90, true, e.v .. " line under 90: " .. l) end
+        prev = e.v
+    end
+    -- a release build's newest entry isn't newer than itself (a dev build's coming version may be)
+    if not ns.IsDevBuild() and ns.WhatsNew[1] then eq(ns.VersionNewer(ns.WhatsNew[1].v, ns.VERSION), false, "newest entry vs " .. ns.VERSION) end
+end)
+
+T("demo.guard", function()
+    eq(ns.demo, nil, "the self-tests run outside the demo")
+    eq(type(ns.commands.demo), "table", "/mtd demo exists")
+end)
+
 T("log.devbuild", function()
     for v, dev in pairs({ ["1.2.0"] = false, ["v1.2.0"] = false, ["v1.2.0-3-gabc1234"] = true, ["abc1234"] = true,
         ["candidate/v1.2.0"] = true, ["dev"] = true, [""] = true, ["@project-version@"] = true, ["v1.2.0-dirty"] = true }) do

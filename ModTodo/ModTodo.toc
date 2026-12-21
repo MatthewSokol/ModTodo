@@ -18,6 +18,11 @@ Priority.lua
 Features.lua
 TestsWindow.lua
 LagLensReports.lua
+Demo.lua
+WhatsNew.lua
+#@do-not-package@
+DemoShots.lua
+#@end-do-not-package@
 Moments.lua
 Settings.lua
 Tests.lua

@@ -66,6 +66,8 @@ function ns.Tick()
     ns.ticks = (ns.ticks or 0) + 1
     if ns.ticks % 3 == 0 then ns.WatchProofs() end
     if ns.ticks % 6 == 0 then ns.SampleRarity() end
+    if ns.demo then return end -- the demo tour: nothing of yours pops up until it ends
+    if ns.WhatsNewShown and ns.WhatsNewShown() then return end -- one popup at a time
     if ns.popup then
         if ns.PanelResume then ns.PanelResume() end -- back after combat, once things are quiet
         return

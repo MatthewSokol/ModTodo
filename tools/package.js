@@ -15,10 +15,12 @@ const dist = path.join(REPO, "dist");
 const stage = path.join(dist, "stage");
 fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(path.join(stage, "ModTodo"), { recursive: true });
+const DEV_ONLY = ["Tasks.lua", "DemoShots.lua"]; // Tasks.lua ships empty (below); DemoShots.lua is dev-only
 for (const f of fs.readdirSync(path.join(REPO, "ModTodo"))) {
-  if (f === "Tasks.lua") continue;
+  if (DEV_ONLY.includes(f)) continue;
   let data = fs.readFileSync(path.join(REPO, "ModTodo", f));
-  if (f.endsWith(".toc")) data = Buffer.from(data.toString("utf8").replace("@project-version@", version()));
+  if (f.endsWith(".toc")) data = Buffer.from(data.toString("utf8").replace("@project-version@", version())
+    .replace(/#@do-not-package@[\s\S]*?#@end-do-not-package@\r?\n?/g, ""));
   fs.writeFileSync(path.join(stage, "ModTodo", f), data);
 }
 fs.writeFileSync(path.join(stage, "ModTodo", "Tasks.lua"), EMPTY);

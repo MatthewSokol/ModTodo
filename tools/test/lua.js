@@ -26,7 +26,9 @@ function run(L, src, name, nargs = 0) {
 
 // A fresh game: stub, then every TOC file with (addonName, ns) like the client passes, then ADDON_LOADED.
 // `tasks` (Lua source) runs before the files when given, standing in for Tasks.lua.
-function load({ tasks } = {}) {
+// whatsnew: leave the Welcome / What's new popup due (by default it counts as seen, so it doesn't hold
+// back the popups other tests are about)
+function load({ tasks, whatsnew } = {}) {
   const L = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(L);
   run(L, fs.readFileSync(path.join(__dirname, "stub.lua"), "utf8"), "stub.lua");
@@ -38,7 +40,7 @@ function load({ tasks } = {}) {
     lua.lua_getglobal(L, to_luastring("NS"));
     run(L, fs.readFileSync(path.join(ADDON, f), "utf8"), f, 2);
   }
-  run(L, 'fire("ADDON_LOADED", "ModTodo"); fire("PLAYER_LOGIN")', "login");
+  run(L, 'fire("ADDON_LOADED", "ModTodo")' + (whatsnew ? "" : '; ModTodoDB.lastSeenVersion = "99.0.0"') + '; fire("PLAYER_LOGIN")', "login");
   return { L, lua: (src) => run(L, src, "test") };
 }
 
