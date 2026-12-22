@@ -1,9 +1,12 @@
 // Draws ModTodo/Icon.tga: a simple checklist (a note with three boxes, two ticked) on a dark square,
 // 64x64 RGBA, the size and format the game's IconTexture expects. Run: node tools/make-icon.js
+// [--size 256] [--out <file.tga>] draws the same picture larger (docs/icon.png is made from a 256 one).
 const fs = require("fs");
 const path = require("path");
 
-const N = 64;
+const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+const N = Number(arg("--size")) || 64;
+const S = N / 64; // shapes are drawn in 64-pixel units
 const px = new Float32Array(N * N * 4); // r g b a, 0..1, top row first
 
 function blend(x, y, [r, g, b], a) {
@@ -17,7 +20,7 @@ function blend(x, y, [r, g, b], a) {
 function shape(inside, color, alpha = 1) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     let hit = 0;
-    for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) if (inside(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) hit++;
+    for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) if (inside((x + (sx + 0.5) / 4) / S, (y + (sy + 0.5) / 4) / S)) hit++;
     blend(x, y, color, (alpha * hit) / 16);
   }
 }
@@ -56,6 +59,6 @@ for (let p = 0; p < N * N; p++) {
   body[p * 4] = to8(px[p * 4 + 2]); body[p * 4 + 1] = to8(px[p * 4 + 1]);
   body[p * 4 + 2] = to8(px[p * 4]); body[p * 4 + 3] = to8(px[p * 4 + 3]);
 }
-const out = path.join(__dirname, "..", "ModTodo", "Icon.tga");
+const out = arg("--out") || path.join(__dirname, "..", "ModTodo", "Icon.tga");
 fs.writeFileSync(out, Buffer.concat([head, body]));
 console.log("wrote " + out);

@@ -1,3 +1,5 @@
+<img src="docs/icon.png" alt="" width="96" align="right">
+
 # Mod Todo
 
 An in-game to-do list of tests for the addons you develop. It waits for moments when you're naturally free or in the right place, then offers one to five tests that fit that moment: "you just opened a mailbox, try mailing a stack", or "you're on your mage out in the wild, try conjuring".
@@ -5,6 +7,16 @@ An in-game to-do list of tests for the addons you develop. It waits for moments 
 Built for WoW Forever (interface 16001) and Classic Era (11509).
 
 Mod Todo has two halves. The addon offers your tests in game. Node tools on your computer turn your mods' checklists into tests and read your answers back. Start with [docs/tools.md](docs/tools.md), and try it on the sample mod in [examples/SampleMod](examples/SampleMod).
+
+## Screenshots
+
+All from the demo tour (`/mtd demo`): the mods and tests are made up.
+
+![A popup offering three tests, each with its answers](docs/screenshots/popup.png)
+
+![The Features window: each mod's features and where they stand](docs/screenshots/features.png)
+
+![The daily window that asks which mods ship next](docs/screenshots/priority.png)
 
 ## How it works
 
