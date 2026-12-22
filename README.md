@@ -12,7 +12,7 @@ Mod Todo has two halves. The addon offers your tests in game. Node tools on your
 
 ## Built for agentic development
 
-Mod Todo is made for working with an AI coding agent such as Claude Code, Codex or Cursor. The agent writes the change and queues its in-game tests; you play, and Mod Todo offers each test when the moment fits; the agent reads your answers back and ticks the checklist or fixes what failed. You never copy a test out of a file or report a result by hand.
+Mod Todo is made for working with an AI coding agent such as Claude Code, Codex, Cursor or Google's Antigravity. The agent writes the change and queues its in-game tests; you play, and Mod Todo offers each test when the moment fits; the agent reads your answers back and ticks the checklist or fixes what failed. You never copy a test out of a file or report a result by hand.
 
 To wire it up, add a few lines like these to your agent's instructions file (`CLAUDE.md`, `AGENTS.md` or your editor's rules) in each addon's repo, with `~/code/ModTodo` changed to where you cloned Mod Todo:
 
