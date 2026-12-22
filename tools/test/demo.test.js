@@ -49,6 +49,12 @@ test("logging out mid-tour, combat, or a real mailbox ends it with your data bac
   }
 });
 
+test("the tour's made-up mods count as loaded, so its tests show how they fit", () => {
+  const g = load({ tasks: TASKS });
+  g.lua(`NS.commands.demo.fn("tests")`);
+  assert.doesNotMatch(g.lua(`local t = {} for _, r in ipairs(NS.TestRows()) do t[#t+1] = r.fitText end return table.concat(t, "|")`), /addon not loaded/);
+});
+
 test("no popups of your own while the tour runs", () => {
   const g = load({ tasks: TASKS });
   g.lua(`NS.commands.demo.fn("tests")`);

@@ -219,9 +219,9 @@ local NEEDS = {
 ns.NEEDS = NEEDS
 
 -- Does the task fit this moment? Returns fits, rank, and (when it doesn't) the first need that failed.
--- The tested addon itself must be loaded, or there's nothing to test.
+-- The tested addon itself must be loaded, or there's nothing to test (the demo tour's mods are made up).
 function ns.Fits(task, ctx)
-    if task.addon and task.addon ~= "" and not IsLoaded(task.addon) then return false, 0, "addon not loaded" end
+    if not ns.demo and task.addon and task.addon ~= "" and not IsLoaded(task.addon) then return false, 0, "addon not loaded" end
     local rank = tonumber(task.priority) or 0
     for key, v in pairs(ns.TaskNeeds(task)) do
         local need = NEEDS[key]
