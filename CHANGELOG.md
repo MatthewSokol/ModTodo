@@ -4,6 +4,10 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 
 ## [Unreleased]
 
+### Fixed
+
+- **Feature list change report:** a backlog item named like a shipped feature no longer shows as that feature moving to backlog (`tools/features.js`).
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

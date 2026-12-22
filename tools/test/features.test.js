@@ -72,6 +72,16 @@ test("a refresh says what changed: new, status or version moved, gone", () => {
   ]);
 });
 
+test("a backlog item named like a feature is reported on its own", () => {
+  const { diff } = require("../features.js");
+  const f = (name, status, ver) => ({ addon: "A", mod: "Mod A", name, status, ver });
+  assert.deepStrictEqual(diff([f("Release box", "beta", "0.1.0"), f("Release box", "backlog", "")],
+    [f("Release box", "released", "1.0.0")]), [
+    "  ~ Mod A: Release box: Beta 0.1.0 -> released 1.0.0",
+    "  - Mod A: Release box (done or gone from the backlog)",
+  ]);
+});
+
 test("an alpha (a prerelease named (Alpha)) gets its own status", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "modtodo-features-"));
   try {

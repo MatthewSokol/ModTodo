@@ -182,7 +182,8 @@ function collectBacklog(mods = myMods()) {
 // A new feature whose name had to be cut short has no bold lead in its changelog line: worth a look.
 const LABEL = { backlog: "backlog", indev: "in development", dev: "not released", alpha: "alpha", beta: "Beta", released: "released" };
 function diff(before, after) {
-  const key = (f) => f.addon + "|" + f.name;
+  // A backlog item may share a shipped feature's name ("Release box" in both): keep them apart.
+  const key = (f) => (f.status === "backlog" ? "b|" : "f|") + f.addon + "|" + f.name;
   const old = new Map(before.map((f) => [key(f), f]));
   const out = [];
   for (const f of after) {
