@@ -7,6 +7,8 @@
 ## OptionalDeps: LagLens
 ## IconTexture: Interface\AddOns\ModTodo\Icon
 ## X-License: MIT
+## X-Curse-Project-ID: 1893177
+## X-Website: https://www.curseforge.com/wow/addons/mod-todo
 
 Tasks.lua
 Core.lua
