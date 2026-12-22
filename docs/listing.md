@@ -1,7 +1,7 @@
 # Listing: Mod Todo
 
 ## Name
-Mod Todo
+Mod Todo: Addon Testing
 
 ## Summary
 Addon testing while you play: offers your addons' tests at quiet moments, matched to your class, where you are and the window you just opened.

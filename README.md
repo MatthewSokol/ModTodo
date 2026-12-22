@@ -8,7 +8,7 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 
 **For addon developers.** Mod Todo is a tool for people who write WoW addons and keep a test checklist for each one. The download alone starts with an empty list: your tests come from the Node tools in the [GitHub repo](https://github.com/MatthewSokol/ModTodo). Type `/mtd demo` to see it with made-up tests first.
 
-Mod Todo has two halves. The addon offers your tests in game. Node tools on your computer turn your mods' checklists into tests and read your answers back. Start with [docs/tools.md](docs/tools.md), and try it on the sample mod in [examples/SampleMod](examples/SampleMod).
+Mod Todo has two halves. The addon offers your tests in game. Node tools on your computer turn your mods' checklists into tests and read your answers back. Start with [docs/tools.md](https://github.com/MatthewSokol/ModTodo/blob/main/docs/tools.md), and try it on the sample mod in [examples/SampleMod](https://github.com/MatthewSokol/ModTodo/tree/main/examples/SampleMod).
 
 ## What makes Mod Todo different
 
@@ -75,4 +75,12 @@ New here? Type `/mtd demo` for a two-minute tour with made-up tests: it shows th
 
 ## For helpers
 
-Install the zip you were sent; it includes the tasks. (A zip from the GitHub releases page has an empty task list: fill it with `tools/build-tasks.js`.) After playing, either send the `WTF\Account\<account>\SavedVariables\ModTodo.lua` file, or type `/mtd export` and paste the text.
+Install the zip you were sent; it includes the tasks. (A zip from the GitHub releases page has an empty task list: fill it with `tools/build-tasks.js`.) After playing, either send the `WTF\Account\YOUR_ACCOUNT\SavedVariables\ModTodo.lua` file, or type `/mtd export` and paste the text.
+
+## Support
+
+Found a bug or have an idea? Open an issue on [GitHub](https://github.com/MatthewSokol/ModTodo/issues) or leave a comment on the CurseForge page.
+
+## License
+
+MIT
