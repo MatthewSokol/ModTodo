@@ -4,7 +4,7 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-22
+## [1.0.0] - 2026-12-22
 
 ### Added
 - **Demo tour:** `/mtd demo` shows Mod Todo with made-up mods and tests in its real popup and windows, step by step (Back, Next, End tour), with a DEMO mark above each. Nothing is saved, no `[MTD]` lines are written, and your own tests wait until the tour ends; a real mailbox, auction house, vendor or bank, combat, a `/reload` or logging out ends it.
