@@ -10,6 +10,23 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 
 Mod Todo has two halves. The addon offers your tests in game. Node tools on your computer turn your mods' checklists into tests and read your answers back. Start with [docs/tools.md](https://github.com/MatthewSokol/ModTodo/blob/main/docs/tools.md), and try it on the sample mod in [examples/SampleMod](https://github.com/MatthewSokol/ModTodo/tree/main/examples/SampleMod).
 
+## Built for agentic development
+
+Mod Todo is made for working with an AI coding agent such as Claude Code, Codex or Cursor. The agent writes the change and queues its in-game tests; you play, and Mod Todo offers each test when the moment fits; the agent reads your answers back and ticks the checklist or fixes what failed. You never copy a test out of a file or report a result by hand.
+
+To wire it up, add a few lines like these to your agent's instructions file (`CLAUDE.md`, `AGENTS.md` or your editor's rules) in each addon's repo, with `~/code/ModTodo` changed to where you cloned Mod Todo:
+
+```markdown
+## In-game tests (Mod Todo)
+
+- When a change adds rows to this addon's test checklist, queue the ones I can try while playing:
+  node ~/code/ModTodo/tools/queue.js add --addon ADDON_FOLDER --step ROW_ID --text "what to try, in one sentence" [--need frame=mail]
+- After I play, run node ~/code/ModTodo/tools/harvest.js --addon ADDON_FOLDER and write each answer back to its row: tick it, or file what failed.
+- Then run node ~/code/ModTodo/tools/checklists.js sync.
+```
+
+Every command is listed in [docs/tools.md](https://github.com/MatthewSokol/ModTodo/blob/main/docs/tools.md).
+
 ## What makes Mod Todo different
 
 Test checklists usually live in a file you read before a release, and the rows that need a mailbox, a dungeon or a level 20 warrior wait until you set that up on purpose. Mod Todo turns addon testing into something that happens while you play: it watches where you are and what you open, and offers the test that fits that moment, never in combat and never asking for a reload. It learns when you're busy, puts tests that block a release first, and writes your answers where your tools can read them.
@@ -79,7 +96,7 @@ Install the zip you were sent; it includes the tasks. (A zip from the GitHub rel
 
 ## Support
 
-Found a bug or have an idea? Open an issue on [GitHub](https://github.com/MatthewSokol/ModTodo/issues) or leave a comment on the CurseForge page.
+Found a bug or have an idea? Open an issue on [GitHub](https://github.com/MatthewSokol/ModTodo/issues) or leave a comment on the [CurseForge page](https://www.curseforge.com/wow/addons/mod-todo).
 
 ## License
 
