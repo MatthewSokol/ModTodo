@@ -20,3 +20,12 @@ Every change made to this project's CurseForge pages through the browser: the pl
   - 4.1: `Mod Todo 1.0.0` added at 00:30:55 UTC (file 10514272): `ModTodo-1.0.0.zip`, Release, 1.60.1 and 1.15.9, publish automatically once approved, the 41-line 1.0.0 changelog.
   - 5.1: `## X-Curse-Project-ID: 1893177` and `## X-Website` added to ModTodo.toc on the `docs/curseforge-listing` branch, for the next version.
 - **Review:** validation page "Mod Todo CurseForge check" (made 00:34 UTC, also holding row 6.1 for approval): waiting for the user's check. The public page answers 403 until a moderator approves the project, so no row could be proven on it yet.
+
+## 2026-12-22: description, agentic development (row 6.1 on "Mod Todo CurseForge check")
+
+- **Asked in chat:** "we probably want to highlight that this is designed for agentic development and a brief blurb about how to wire your agent to populate these TODOs", then "you mention Codex and Cursor but not Antigravity. let's get some google representation in there."
+- **Plan:** row 6.1: the description becomes the README as it is now (101 lines): a new "Built for agentic development" section (Claude Code, Codex, Cursor or Google's Antigravity, plus the lines to paste into an agent's instructions file) and a link to the CurseForge page in Support. Shown as a diff on the page.
+- **Backup:** `docs/curseforge-backup/description-2026-12-22.md`. Before saving, the server copy was the same length as right after the setup (12669 characters), so nothing had changed since that backup.
+- **Approved:** row 6.1 ticked and Proceed clicked, 00:40:57 UTC; the row hash matched the page. In chat: "Ticked, proceed".
+- **Done:** saved at 00:41:43 UTC. The server copy has the nine headings in order, the new section, the code block identical to the README's, both GitHub doc links, the CurseForge link, 3 images, the 12-row command table and the nested list. The editor showed the old text in CurseForge's own Markdown style (`*   ` bullets), as expected.
+- **Review:** row 1.6 on "Mod Todo CurseForge check".
