@@ -1,0 +1,26 @@
+[
+  {
+    "id": 2455755,
+    "position": 1,
+    "featured": true,
+    "title": "A popup offers a few tests that fit the moment, each with its answers.",
+    "description": "A popup offering three tests, each with its answers",
+    "url": "https://media.forgecdn.net/attachments/2455/755/popup-png.png"
+  },
+  {
+    "id": 2455756,
+    "position": 2,
+    "featured": false,
+    "title": "Your mods' features and where each stands.",
+    "description": "The Features window: each mod's features and where they stand",
+    "url": "https://media.forgecdn.net/attachments/2455/756/features-png.png"
+  },
+  {
+    "id": 2455758,
+    "position": 3,
+    "featured": false,
+    "title": "Once a day, pick which mods ship next.",
+    "description": "The daily window that asks which mods ship next",
+    "url": "https://media.forgecdn.net/attachments/2455/758/priority-png.png"
+  }
+]
