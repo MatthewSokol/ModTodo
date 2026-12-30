@@ -99,9 +99,10 @@ test("backlog: unticked and numbered items, any section but Done, with wrapped l
   assert.deepStrictEqual(items.map((i) => [i.section, i.text]), [["Next", "**AH tab:** a tab in the AH."], ["Later", "Location tiers"]]);
   const dev = inDevOf({ addon: "A", title: "Addon" }, [
     { title: "Ledger tab", headRefName: "feature/ledger", createdAt: "2026-12-03T10:00:00Z" },
+    { title: "Lag reports", headRefName: "feat/lag", createdAt: "2026-12-03T11:00:00Z" },
     { title: "Fix a crash", headRefName: "fix/crash", createdAt: "2026-12-04T10:00:00Z" },
     { title: "CI tweak", headRefName: "chore/ci", createdAt: "2026-12-04T10:00:00Z" }]);
-  assert.deepStrictEqual(dev.map((d) => [d.name, d.status]), [["Ledger tab", "indev"]]);
+  assert.deepStrictEqual(dev.map((d) => [d.name, d.status]), [["Ledger tab", "indev"], ["Lag reports", "indev"]]);
 });
 
 test("the changelog and backlog come from origin's default branch, not a checkout left on a feature branch", () => {

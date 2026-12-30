@@ -10,7 +10,7 @@
 // at or after the feature's version -> released; else a Beta (a prerelease not named "(Alpha)") -> beta;
 // else an alpha (a prerelease named "(Alpha)") -> alpha; else (Unreleased, a candidate) -> dev. Date: the first such release's publish date, or for dev
 // the day the line went into the changelog (git blame).
-// In development: an open pull request from a feature/ branch (fix/, chore/ and ci/ ones aren't new features),
+// In development: an open pull request from a feature/ or feat/ branch (fix/, chore/ and ci/ ones aren't new features),
 // dated by when it opened. Backlog: BACKLOG.md items not done yet ("- [ ] ..." or a numbered "- 3.1 ..." line,
 // under any section but Done), dated by when the line was added; kept apart from the features.
 const fs = require("fs");
@@ -137,7 +137,7 @@ function openPRs(dir) {
   } catch { return []; }
 }
 function inDevOf(mod, prs = openPRs(mod.dir)) {
-  return prs.filter((p) => /^feature\//.test(p.headRefName || "")).map((p) => ({ addon: mod.addon, mod: mod.title,
+  return prs.filter((p) => /^feat(ure)?\//.test(p.headRefName || "")).map((p) => ({ addon: mod.addon, mod: mod.title,
     name: short(p.title), text: p.title + " (" + p.headRefName + ")", ver: "open PR", status: "indev", prio: STAGE_LEVEL.indev, at: Math.floor(Date.parse(p.createdAt) / 1000) }));
 }
 
