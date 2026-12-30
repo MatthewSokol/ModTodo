@@ -229,6 +229,10 @@ test("queue skip takes the row's level, so the skipped task isn't stale", () => 
   const t = JSON.parse(fs.readFileSync(path.join(tmp, "data", "queue.json"), "utf8")).tasks.find((x) => x.id === "AddonA/1.9");
   assert.strictEqual(t.prio, 1);
   assert.doesNotMatch(run("checklists.js", "--addon", "AddonA"), /AddonA\/1\.9 \(row prio\)/);
+  // a row skipped without ever being queued has no text: the list shows why, not "undefined"
+  const line = run("queue.js", "list", "--addon", "AddonA", "--all").split("\n").find((l) => l.includes("AddonA/1.9"));
+  assert.match(line, /\(skipped: setup\)/);
+  assert.doesNotMatch(line, /undefined/);
 });
 
 test("queue add --mins and queue time set the estimate without making the task new", () => {

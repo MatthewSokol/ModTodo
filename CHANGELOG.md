@@ -4,6 +4,10 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 
 ## [Unreleased]
 
+### Fixed
+
+- **`queue.js list`:** a row skipped without ever being queued shows why it was skipped instead of "undefined".
+
 ## [1.0.1] - 2026-12-22
 
 ### Fixed

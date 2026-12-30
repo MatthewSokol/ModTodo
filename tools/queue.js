@@ -168,7 +168,7 @@ if (cmd === "add") {
   const rows = q.tasks.filter((t) => (!o.addon || t.addon === o.addon) && (o.all || t.status === "open"));
   for (const t of rows) {
     const needs = Object.entries(t.needs || {}).map(([k, v]) => (v === true ? k : `${k}=${v}`)).join(" ");
-    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.tier ? `${t.tier} ` : ""}${t.mins ? `${t.mins}m ` : ""}${t.quick ? "quick " : ""}${t.rare ? "RARE " : ""}${t.text}${needs ? `  [${needs}]` : ""}`);
+    console.log(`${t.status.padEnd(7)} ${t.id.padEnd(24)} ${t.proof ? "auto " : "     "}${t.tier ? `${t.tier} ` : ""}${t.mins ? `${t.mins}m ` : ""}${t.quick ? "quick " : ""}${t.rare ? "RARE " : ""}${t.text ?? ""}${t.status === "skipped" && t.why ? `${t.text ? "  " : ""}(skipped: ${t.why})` : ""}${needs ? `  [${needs}]` : ""}`);
   }
   console.log(`${rows.length} task${rows.length === 1 ? "" : "s"}`);
 } else if (cmd === "needs") {
