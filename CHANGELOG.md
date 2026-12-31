@@ -4,6 +4,8 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-31
+
 ### Fixed
 
 - **Features in development:** an open pull request from a `feat/` branch counts too, not only `feature/` ones (`tools/features.js`).
