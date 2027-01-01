@@ -6,6 +6,8 @@ WoW addon (Forever 16001 and Classic Era 11509): an in-game to-do list of tests 
 
 **Demo tour and What's new:** `/mtd demo` and the welcome and What's new popups (the user chose this on 2026-12-21). The demo shows made-up sample tasks only.
 
+**A template, not a finished product** (the user, 2027-01-01: "a linux to most mods macos/windows"): keep the parts people will want to change, such as `ns.PRIO_GROUPS` in `Priority.lua`, in one small commented table that an agent can edit, and say in the README where they are.
+
 ## Workflow
 
 Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline.json`, run with the dev-routine skill. Self-tests: `/mtd test`. Chat logging: `/mtd log basic` (the user's default).
@@ -55,8 +57,8 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 |---|---|---|---|
 | popup | the test popup with three made-up tests (a bug re-test, BLOCKS BETA, BLOCKS RELEASE) | `docs/screenshots/popup.png` | any character, out of combat, away from a mailbox, AH, vendor or bank (opening one ends the tour) |
 | answers | the same popup; the tour explains the answers | none | as above |
-| tests | `/mtd tasks` with six made-up tests | `docs/screenshots/tests-window.png` | as above |
+| tests | `/mtd tasks` with eight made-up tests | `docs/screenshots/tests-window.png` | as above |
 | features | `/mtd features`, Features tab | `docs/screenshots/features.png` | as above |
-| priority | the daily priority window | `docs/screenshots/priority.png` | as above |
+| priority | the daily priority window, in its groups | `docs/screenshots/priority.png` | as above |
 | settings | `/mtd settings` | none | as above |
 | start | how to begin for real (no frame) | none | none |

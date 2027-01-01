@@ -120,8 +120,27 @@ end
 
 -- Every mod you develop (Tasks.lua lists them, found in ~/code) plus any other mod with tests, in your
 -- order; mods you haven't ordered yet go last, by name.
-local titles = {}
-function ns.ModTitle(addon) return titles[addon] or addon end
+local titles, titlesOf = {}, nil -- read again when the task list changes (the demo tour swaps it)
+function ns.ModTitle(addon)
+    local mods = ModTodoTasks and ModTodoTasks.mods
+    if titlesOf ~= mods then
+        titles, titlesOf = {}, mods
+        for _, m in ipairs(mods or {}) do if m.addon then titles[m.addon] = m.title end end
+    end
+    return titles[addon] or addon
+end
+
+-- A window's upper left corner: the Mod Todo logo, then its title. x, y: the logo's top left.
+function ns.TitleWithLogo(frame, text, x, y, font, size)
+    local logo = frame:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(size or 20, size or 20); logo:SetPoint("TOPLEFT", x, y)
+    logo:SetTexture("Interface\\AddOns\\ModTodo\\Icon")
+    local title = frame:CreateFontString(nil, "OVERLAY", font or "GameFontNormal")
+    title:SetPoint("LEFT", logo, "RIGHT", 6, 0)
+    title:SetText(text or "")
+    frame.logo = logo
+    return title
+end
 
 -- A TOC's interface numbers fit this client when one shares its major.minor (16001 ~ 16002, 11509 ~ 11508).
 function ns.ForThisClient(iface)
@@ -144,7 +163,7 @@ function ns.PrioAddons()
     for _, m in ipairs((ModTodoTasks and ModTodoTasks.mods) or {}) do
         if m.addon and not open[m.addon] then
             open[m.addon] = true -- a mod for another client (its TOC's interfaces) is left out
-            if ns.ForThisClient(m.iface) then titles[m.addon] = m.title; list[#list + 1] = m.addon end
+            if ns.ForThisClient(m.iface) then list[#list + 1] = m.addon end
         end
     end
     for _, task in ipairs(ns.Tasks()) do

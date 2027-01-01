@@ -5,9 +5,11 @@
 -- this window's sort only changes what you see here.
 local _, ns = ...
 
-local W, H, ROW, PAD, TOP = 900, 480, 22, 12, 68
+local H, ROW, PAD, TOP = 480, 22, 12, 68
 local COLS = { { "P", 40, "level" }, { "Mod", 150, "mod" }, { "Test", 330, "name" }, { "Tier", 96, "tier" },
-    { "Fit", 140, "fit" }, { "Queued", 82, "added" }, { "Offered", 56, "shown" } }
+    { "Fit", 140, "fit" }, { "Queued", 82, "added" }, { "Offered", 78, "shown" } }
+local W = 2 * PAD + 30 + 6 -- the edges, the scroll bar and the first column's indent, then the columns
+for _, c in ipairs(COLS) do W = W + c[2] end
 local TIER = { bug = { 0, "Bug re-test" }, beta = { 1, "Blocks Beta" }, release = { 2, "Blocks release" } }
 local UP, DOWN = " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up:14|t", " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14|t"
 local win, Layout
@@ -104,8 +106,7 @@ local function Build()
         edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
     win:SetBackdropColor(0.05, 0.06, 0.08, 0.96); win:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
     tinsert(UISpecialFrames, "ModTodoTests")
-    local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", PAD, -12); title:SetText("Your open tests")
+    ns.TitleWithLogo(win, "Your open tests", PAD, -8)
     win.demoMark = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     win.demoMark:SetPoint("TOP", 0, -10); win.demoMark:SetText("|cffff5555DEMO|r")
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
@@ -167,6 +168,7 @@ function ns.ShowTests(rows)
     win:Show()
 end
 function ns.TestsShown() return win ~= nil and win:IsShown() end
+function ns.TestsColumns() return COLS end
 function ns.TestsWindow() return win end -- for the tests
 
 ns.On("PLAYER_REGEN_DISABLED", function() if win and win:IsShown() then win:Hide() end end) -- never in combat

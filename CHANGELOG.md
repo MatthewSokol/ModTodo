@@ -4,6 +4,22 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 
 ## [Unreleased]
 
+### Added
+
+- **Groups in the priority window:** `/mtd priority` sorts your mods into In development (a feature on the way), Testing debt (all released, tests still open), Nothing to test, and Other people's addons. Click a heading to fold or unfold it; the last two start folded, and your choice is remembered. Each heading counts its mods and tests. The arrows move a mod within its group; its number is still its place in your whole order.
+- **Groups you can change:** the groups are one small table at the top of `ModTodo/Priority.lua`, each with a name and a rule, made for you or your coding agent to edit.
+
+### Changed
+
+- **Shorter priority window:** the list scrolls after 14 lines instead of growing down the whole screen.
+- **Logo:** every Mod Todo window has its icon in the upper left corner.
+- **Described as what it is, a template:** the README says Mod Todo is made to be reshaped, and where to start.
+
+### Fixed
+
+- **Tests window:** the Offered column no longer runs past the window's edge and under the scroll bar.
+- **Mod names:** the Tests window and popups show a mod's title ("Sample Bags") from the start, not its folder name until you had opened the priority window.
+
 ## [1.0.3] - 2026-12-31
 
 ### Fixed

@@ -12,6 +12,7 @@ local function DemoData(now)
         { addon = "SampleBags", title = "Sample Bags", iface = { 16001, 11509 }, score = 9.2, downloads = 140, touched = date("%Y-%m-%d", now - 2 * DAY) },
         { addon = "DemoMailer", title = "Demo Mailer", iface = { 16001, 11509 }, score = 6.5, downloads = 52, touched = date("%Y-%m-%d", now - 9 * DAY) },
         { addon = "ExampleQuests", title = "Example Quests", iface = { 16001, 11509 }, score = 3.1, downloads = 18, touched = date("%Y-%m-%d", now - 30 * DAY) },
+        { addon = "PracticeTimers", title = "Practice Timers", iface = { 16001, 11509 }, score = 2.4, downloads = 75, touched = date("%Y-%m-%d", now - 21 * DAY) },
     }
     local function T(addon, step, text, extra)
         local t = { id = addon .. "/" .. step, addon = addon, step = step, rev = "demo", added = now - 3 * DAY, text = text }
@@ -26,6 +27,8 @@ local function DemoData(now)
             { check = "After the reload, the alt list keeps your order.", after = "reload", mins = 1 }),
         T("ExampleQuests", "3.2", "Accept any quest: its line in the tracker shows the zone first.", { quick = true, mins = 0.5, prio = 3 }),
         T("ExampleQuests", "3.3", "In a city, open the quest log: the Share all button is greyed outside a group.", { needs = { city = true }, prio = 4 }),
+        T("PracticeTimers", "1.3", "Start a two-minute timer, then log out and in: it's still counting.", { prio = 4 }),
+        T("BorrowedFrames", "1.1", "Target a friend: the sample fix keeps the portrait on the left.", { quick = true, mins = 0.5, prio = 4 }), -- not in mods: someone else's addon
     }
     local function F(addon, mod, name, ver, status, days, prio)
         return { addon = addon, mod = mod, name = name, text = name, ver = ver, status = status, at = now - days * DAY, prio = prio }
@@ -37,6 +40,7 @@ local function DemoData(now)
         F("DemoMailer", "Demo Mailer", "Alt list in your order", "1.0.0", "released", 40),
         F("ExampleQuests", "Example Quests", "Zone first in the tracker", "open PR", "indev", 2, 3),
         F("ExampleQuests", "Example Quests", "Share all button", "0.4.0", "released", 25),
+        F("PracticeTimers", "Practice Timers", "Timers survive a logout", "1.2.0", "released", 21),
     }
     local backlog = {
         F("SampleBags", "Sample Bags", "Bank tab colours", "Next", "backlog", 20, 3),
@@ -54,7 +58,7 @@ local function Swap()
     for k, v in pairs(db.opts or {}) do opts[k] = v end
     ModTodoTasks = DemoData(time())
     ModTodoDB = { opts = opts, state = {}, results = {}, learn = {}, schema = db.schema, sessions = db.sessions,
-        logins = db.logins, chatLog = db.chatLog, sorts = {}, levels = {}, prio = { order = { "SampleBags", "DemoMailer", "ExampleQuests" } },
+        logins = db.logins, chatLog = db.chatLog, sorts = {}, levels = {}, prio = { order = { "SampleBags", "DemoMailer", "ExampleQuests", "PracticeTimers" } },
         testsShowAll = false }
     ns.popup = nil
 end
@@ -118,7 +122,8 @@ local STEPS = {
     } },
     { key = "priority", show = function() ns.ShowPriority("demo"); return ns.PriorityFrame() end, lines = {
         "Once a day Mod Todo asks which mods ship next (/mtd priority). Their tests come first.",
-        "Drag the order or mark one Urgent.",
+        "Mods are grouped: in development, testing debt, and other people's addons. Click a heading to fold it, move a mod with its arrows, or mark one Urgent.",
+        "The groups are a starting point: you or your coding agent can change them in one small table (Priority.lua).",
     } },
     { key = "settings", show = function() local f = ns.SettingsFrame and ns.SettingsFrame(); if not (f and f:IsShown()) then ns.commands.settings.fn("") end; return ns.SettingsFrame() end, lines = {
         "/mtd settings: how many tests per popup, how often, what pops up at login, sound, and chat logging.",
@@ -143,8 +148,7 @@ local function BuildTour()
     tour:SetMovable(true); tour:EnableMouse(true); tour:RegisterForDrag("LeftButton")
     tour:SetScript("OnDragStart", function(f) f:StartMoving(); f.dragged = true end)
     tour:SetScript("OnDragStop", function(f) f:StopMovingOrSizing() end)
-    tour.title = tour:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    tour.title:SetPoint("TOPLEFT", 10, -8)
+    tour.title = ns.TitleWithLogo(tour, "", 8, -6, nil, 18)
     tour.count = tour:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     tour.count:SetPoint("TOPRIGHT", -10, -9)
     tour.text = tour:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
