@@ -329,3 +329,22 @@ test("many tools writing the queue at once lose nothing: adds and a sync side by
   assert.deepStrictEqual(got.map((t) => t.prio).sort(), [0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 4]);
   assert.ok(!fs.existsSync(path.join(tmp, "data", "queue.json.lock")), "the lock is gone");
 });
+
+test("groups.js: sets a mod's groups, lists the moves made in game, accepts them, and hints at a rule", () => {
+  const sv = path.join(svDir, "ModTodo.lua"), old = fs.existsSync(sv) ? fs.readFileSync(sv) : null;
+  const pick = (a, keys) => `["${a}"] = { ["auto"] = "dev", ["t"] = 1764000000, ${keys ? `["keys"] = { ${keys.map((k) => `"${k}"`).join(", ")} }, ` : ""}}`;
+  fs.writeFileSync(sv, `ModTodoDB = { ["prioGroups"] = { ${pick("AddonA", ["dev", "debt"])}, ${["P", "Q", "R"].map((a) => pick(a, ["debt"])).join(", ")}, ${pick("AddonZ")} } }\n`);
+  try {
+    assert.match(run("groups.js", "set", "--addon", "AddonZ", "--groups", "debt,dev"), /Tasks\.lua/);
+    assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /groups = \{ \["AddonZ"\] = \{ "dev", "debt" \} \}/);
+    assert.throws(() => run("groups.js", "set", "--addon", "AddonZ", "--groups", "nope"));
+    const list = run("groups.js");
+    assert.match(list, /AddonA +dev, debt  \(the rule says dev\)/);
+    assert.match(list, /AddonZ +automatic/);
+    assert.match(list, /3 mods went dev -> debt: a rule/);
+    assert.match(run("harvest.js", "--addon", "AddonA"), /Mods moved to other groups in game/);
+    assert.match(run("groups.js", "accept"), /Accepted 5 moves/);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(env.MODTODO_DATA, "groups.json"), "utf8")), { AddonA: ["dev", "debt"], P: ["debt"], Q: ["debt"], R: ["debt"] });
+    assert.match(run("groups.js"), /No new moves/);
+  } finally { if (old) fs.writeFileSync(sv, old); else fs.rmSync(sv); fs.rmSync(path.join(env.MODTODO_DATA, "groups.json"), { force: true }); }
+});

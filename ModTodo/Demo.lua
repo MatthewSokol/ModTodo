@@ -46,7 +46,8 @@ local function DemoData(now)
         F("SampleBags", "Sample Bags", "Bank tab colours", "Next", "backlog", 20, 3),
         F("DemoMailer", "Demo Mailer", "Return-to-sender reminder", "Later", "backlog", 45, 4),
     }
-    return { generated = now, mods = mods, tasks = tasks, features = features, backlog = backlog }
+    return { generated = now, mods = mods, groups = { DemoMailer = { "dev", "debt" } }, -- one mod in two groups
+         tasks = tasks, features = features, backlog = backlog }
 end
 
 -- ---- swapping the data ----
@@ -122,7 +123,7 @@ local STEPS = {
     } },
     { key = "priority", show = function() ns.ShowPriority("demo"); return ns.PriorityFrame() end, lines = {
         "Once a day Mod Todo asks which mods ship next (/mtd priority). Their tests come first.",
-        "Mods are grouped: in development, testing debt, and other people's addons. Click a heading to fold it, move a mod with its arrows, or mark one Urgent.",
+        "Mods are grouped: in development, testing debt, and other people's addons. Click a heading to fold it. Drag a mod to reorder it or change its group, and right-click it to put it in several (* marks your choices).",
         "The groups are a starting point: you or your coding agent can change them in one small table (Priority.lua).",
     } },
     { key = "settings", show = function() local f = ns.SettingsFrame and ns.SettingsFrame(); if not (f and f:IsShown()) then ns.commands.settings.fn("") end; return ns.SettingsFrame() end, lines = {

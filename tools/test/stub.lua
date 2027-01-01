@@ -22,6 +22,7 @@ function Frame:Hide() self.shown = false end
 function Frame:IsShown() return self.shown end
 function Frame:SetShown(v) self.shown = v and true or false end
 function Frame:IsVisible() return self.shown end
+function Frame:GetFrameLevel() return 1 end
 function Frame:GetWidth() return self.width or 100 end
 function Frame:GetHeight() return self.height or 20 end
 function Frame:SetWidth(w) self.width = w end

@@ -91,20 +91,21 @@ test("each day starts from the predicted order; an order set today stays; sortin
     ModTodoDB.prio = { order = { "AddonD", "AddonA", "AddonC", "AddonB" }, at = 1, day = "2000-01-01" }`);
   g.lua(`NS.ShowPriority("daily")`);
   assert.strictEqual(g.lua(`return order()`), "AddonB,AddonC,AddonA,AddonD", "highest score first; no score after");
-  assert.strictEqual(g.lua(`return NS.PrioViewKey()`), "score desc");
+  assert.strictEqual(g.lua(`return NS.PrioViewKey()`), "order asc", "it opens in your own order");
   assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "false", "the view matches your order");
   // you move A to the top; opening again today keeps your order
   g.lua(`NS.MoveAddon("AddonA", -1); NS.MoveAddon("AddonA", -1); NS.ShowPriority("manual")`);
   assert.strictEqual(g.lua(`return order()`), "AddonA,AddonB,AddonC,AddonD");
-  assert.strictEqual(g.lua(`return shown()`), "AddonB,AddonC,AddonA,AddonD", "the view is still sorted by score");
-  assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "true", "and offers to use it");
+  assert.strictEqual(g.lua(`return shown()`), "AddonA,AddonB,AddonC,AddonD", "reopened, it shows your order");
+  assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "false", "so there is nothing to replace");
   // a column header sorts the view only: downloads, most first
   g.lua(`NS.PrioHeads()[4].scripts.OnClick()`);
   assert.strictEqual(g.lua(`return shown() .. " | " .. order()`), "AddonA,AddonB,AddonC,AddonD | AddonA,AddonB,AddonC,AddonD");
   g.lua(`NS.PrioHeads()[5].scripts.OnClick()`); // last touched, newest first; none at the end
+  assert.match(g.lua(`return tostring(NS.PrioApply():IsShown()) .. " " .. NS.PrioApplyTip()`), /^true .*sorted by Last touched/);
   assert.strictEqual(g.lua(`return shown()`), "AddonB,AddonA,AddonC,AddonD");
   g.lua(`NS.PrioApply().scripts.OnClick()`);
-  assert.strictEqual(g.lua(`return order() .. " " .. NS.PrioViewKey()`), "AddonB,AddonA,AddonC,AddonD order asc", "Use this order copies it");
+  assert.strictEqual(g.lua(`return order() .. " " .. NS.PrioViewKey()`), "AddonB,AddonA,AddonC,AddonD order asc", "Replace my order copies it");
 });
 
 test("without predictions the day keeps your last order", () => {
@@ -159,4 +160,71 @@ test("the groups are a table to edit: a new row with its own rule takes its mods
   g.lua(`table.insert(NS.PRIO_GROUPS, 1, { key = "popular", title = "Popular", tip = "x", has = function(m) return (m.downloads or 0) >= 50 end })
     NS.ShowPriority("manual")`);
   assert.strictEqual(g.lua(`local t = {} for _, e in ipairs(NS.PrioGroups()) do t[#t + 1] = e.key .. ":" .. table.concat(e.mods, ",") end return table.concat(t, " ")`), "popular:Big dev:Small");
+});
+
+const GROUPED = (extra = "") => `ModTodoTasks = { generated = 1, ${extra} mods = {
+    { addon = "A", title = "A" }, { addon = "B", title = "B" }, { addon = "C", title = "C" }, { addon = "X", title = "X" }, { addon = "Y", title = "Y" } },
+    features = { { addon = "X", name = "x", status = "released", at = 1 }, { addon = "Y", name = "y", status = "released", at = 1 } },
+    tasks = { { id = "X/1", addon = "X", step = "1", rev = "r", added = 1, text = "x" }, { id = "Y/1", addon = "Y", step = "1", rev = "r", added = 1, text = "y" } } }`;
+const SHOW = `ModTodoDB.prio = { order = { "A", "B", "C", "X", "Y" }, at = 1, day = "2000-01-01" }
+    function groups() local t = {} for _, e in ipairs(NS.PrioGroups()) do t[#t + 1] = e.key .. ":" .. table.concat(e.mods, ",") end return table.concat(t, " ") end
+    function order() return table.concat(NS.PrioAddons(), ",") end
+    NS.ShowPriority("manual")`;
+
+test("dragging: reorder inside a group, or drop into another one", () => {
+  const g = load({ tasks: GROUPED() });
+  g.lua(SHOW);
+  assert.strictEqual(g.lua(`return groups()`), "dev:A,B,C debt:X,Y");
+  // a real drag of C (line 4) to just under the In development heading, through the row's own scripts
+  g.lua(`local win = NS.PriorityFrame()
+    for _, f in ipairs({ win.scroll, win.content }) do f.GetTop = function() return 400 end; f.GetBottom = function() return 64 end; f.GetEffectiveScale = function() return 1 end end
+    UIParent.GetEffectiveScale = function() return 1 end
+    win.scroll.GetVerticalScroll = function() return 0 end; win.scroll.GetVerticalScrollRange = function() return 0 end
+    over = true; win.IsMouseOver = function() return over end
+    local made = {}; local create = CreateFrame
+    CreateFrame = function(...) local f = create(...); made[#made + 1] = f; return f end
+    function dragTo(row, y)
+      GetCursorPosition = function() return 10, 400 - y end
+      row.scripts.OnDragStart(row)
+      for _, f in ipairs(made) do if f.scripts.OnUpdate then ghost = f end end
+      ghost.scripts.OnUpdate(ghost, 0.01); row.scripts.OnDragStop(row)
+    end
+    rows = NS.PrioRows()
+    dragTo(rows[3], 26)`);
+  assert.strictEqual(g.lua(`return order() .. " " .. NS.PrioViewKey()`), "C,A,B,X,Y order asc");
+  g.lua(`over = false; dragTo(rows[1], 70)`);
+  assert.strictEqual(g.lua(`return order()`), "C,A,B,X,Y", "let go outside the window: nothing moves");
+  // onto another group's heading (line 5): changes its group, keeps its place
+  g.lua(`over = true; dragTo(rows[1], 4 * 24 + 5)`);
+  assert.strictEqual(g.lua(`return groups() .. " | " .. order()`), "dev:A,B debt:C,X,Y | C,A,B,X,Y");
+  assert.strictEqual(g.lua(`local p = ModTodoDB.prioGroups.C; return p.keys[1] .. " " .. p.auto`), "debt dev");
+  // between two mods of another group: takes that place too
+  assert.strictEqual(g.lua(`return tostring(NS.DropMod("A", "dev", "debt", "X", false)) .. " " .. groups() .. " | " .. order()`), "true dev:B debt:C,X,A,Y | C,B,X,A,Y");
+});
+
+test("right-click ticks several groups; a mod keeps at least one; automatic undoes it", () => {
+  const g = load({ tasks: GROUPED() });
+  g.lua(SHOW);
+  g.lua(`local r = NS.PrioRows()[1]; r.scripts.OnMouseUp(r, "RightButton")
+    function item(text) for _, i in ipairs(wow.menu) do if i.text == text then return i end end end`);
+  assert.strictEqual(g.lua(`return wow.menu[1].text .. " " .. tostring(item("In development").checked) .. " " .. tostring(item("In development").disabled)`), "A true true", "its only group can't be unticked");
+  g.lua(`item("Testing debt").func()`);
+  assert.strictEqual(g.lua(`return groups()`), "dev:A,B,C debt:A,X,Y", "listed in both");
+  assert.match(g.lua(`return NS.PrioRows()[1].cells[2]:GetText()`), /\*/, "marked as your choice");
+  g.lua(`NS.ToggleGroup("A", "dev")`);
+  assert.strictEqual(g.lua(`return groups() .. " " .. tostring(NS.ToggleGroup("A", "debt"))`), "dev:B,C debt:A,X,Y false");
+  g.lua(`NS.GroupMenu("A"); item("Automatic (In development)").func()`);
+  assert.strictEqual(g.lua(`return groups() .. " " .. tostring(ModTodoDB.prioGroups.A)`), "dev:A,B,C debt:X,Y nil");
+});
+
+test("groups.json places a mod; your pick in game wins until the file says the same", () => {
+  const g = load({ tasks: GROUPED('groups = { B = { "debt" }, C = { "gone" } },') });
+  g.lua(SHOW);
+  assert.strictEqual(g.lua(`return groups()`), "dev:A,C debt:B,X,Y", "a group that no longer exists is ignored");
+  g.lua(`NS.SetGroups("B", { "debt", "dev" })`);
+  assert.strictEqual(g.lua(`return groups()`), "dev:A,B,C debt:B,X,Y");
+  g.lua(`NS.SetGroups("B", nil)`);
+  assert.strictEqual(g.lua(`return groups()`), "dev:A,B,C debt:X,Y", "automatic beats the file too");
+  g.lua(`NS.SetGroups("A", { "debt" }); ModTodoTasks.groups = { A = { "debt" } }`);
+  assert.strictEqual(g.lua(`return groups() .. " " .. tostring(ModTodoDB.prioGroups.A) .. tostring(ModTodoDB.prioGroups.B)`), "dev:B,C debt:A,X,Y nilnil", "the file caught up");
 });

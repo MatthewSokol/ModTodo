@@ -139,6 +139,12 @@ if (flag("json")) {
     const order = arr(prio.order).filter((a) => mine.has(a)).map((a, i) => `${i + 1}. ${a}${a === prio.urgent ? " (URGENT)" : ""}`);
     console.log(`Mod priorities for the next rollout (set ${when(prio.at)}): ${order.join(", ")}`);
   }
+  // mods you moved to other groups in the priority window, which groups.json doesn't have yet
+  {
+    const groups = require("./groups.js");
+    const list = groups.moves(modTodoSVs(opt("sv"))).filter((m) => !addon || m.addon === addon);
+    if (list.length) console.log(["Mods moved to other groups in game (the Mod Todo session writes them in: tools/groups.js accept):", ...groups.moveLines(list)].join("\n"));
+  }
   // the release bar for this mod's installed Beta (tools/ready.js)
   const mod = addon && require("./store.js").myMods().find((m) => m.addon === addon);
   if (mod) for (const r of readiness(mod)) console.log("Release bar: " + line(r).replace(/ {2,}/g, "  "));

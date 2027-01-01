@@ -7,9 +7,13 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 ### Added
 
 - **Groups in the priority window:** `/mtd priority` sorts your mods into In development (a feature on the way), Testing debt (all released, tests still open), Nothing to test, and Other people's addons. Click a heading to fold or unfold it; the last two start folded, and your choice is remembered. Each heading counts its mods and tests. The arrows move a mod within its group; its number is still its place in your whole order.
+- **Drag mods in the priority window:** drag one up or down to reorder it, or into another group. A gold line shows where it lands, and the list scrolls at its edges. The arrows still work.
+- **Right-click a mod to pick its groups:** tick one or several (it shows in each), or go back to Automatic. A gold * marks the mods you placed.
+- **`tools/groups.js`:** sets a mod's groups from a file, lists the moves you made in game, and writes them in (`accept`). Your pick in game wins until the file says the same. When several mods moved the same way it says the rule may be wrong. `tools/harvest.js` lists the moves too.
 - **Groups you can change:** the groups are one small table at the top of `ModTodo/Priority.lua`, each with a name and a rule, made for you or your coding agent to edit.
 
 ### Changed
+- **The priority window opens in your own order.** It used to open sorted by score, which hid the moves you'd made. "Use this order" is now "Replace my order", shows only after you sort by a column, and says what it replaces your order with.
 
 - **Shorter priority window:** the list scrolls after 14 lines instead of growing down the whole screen.
 - **Logo:** every Mod Todo window has its icon in the upper left corner.
