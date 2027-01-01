@@ -7,6 +7,7 @@ local _, ns = ...
 ns.WhatsNew = {
     { v = "1.1.0",
         "/mtd priority: your mods in groups that fold, in a shorter window that scrolls.",
+        "Drag a mod to reorder it or change its group; right-click it to put it in several.",
     },
     { v = "1.0.0",
         "Tests from your mods' checklists, offered at quiet moments while you play.",
