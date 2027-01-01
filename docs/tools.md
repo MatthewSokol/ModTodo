@@ -15,6 +15,7 @@ Mod Todo is two halves. The addon, in game, offers tests at quiet moments and sa
 | `dataDir` | Where the shared queue (`queue.json`) and the feature cache live. | `%LOCALAPPDATA%\wow-mod-dev\modtodo`, or `~/.local/share/wow-mod-dev/modtodo` |
 | `checklistFiles` | Each mod's checklist: the first of these files found in its repo. | `TESTING.md`, `docs/release-checklist.md`, `docs/RELEASE.md` |
 | `priorityScript` | Optional script that predicts which mod to work on next. Leave it empty to skip that step. | none |
+| `boardFile` | Optional JSON with a score, what is waiting and why, per mod. It wins over `priorityScript`; `tools/predict.js` describes the format. | `~/.claude/mods-board/board.json` |
 
 An environment variable overrides the matching setting: `MODTODO_CODE`, `WOW_ROOT`, `MODTODO_DATA`, `MODTODO_PRIORITY_SCRIPT`. `MODTODO_CONFIG` names another config file.
 
@@ -48,7 +49,7 @@ Each mod keeps its tests in its own checklist file, one row per test:
 | List what's queued | `node tools/queue.js list [--addon X]` |
 | After you tick or delete rows | `node tools/checklists.js sync` |
 | After you play (logout or /reload saves) | `node tools/harvest.js --addon X`: answers, and what to write back to each row |
-| See or set which groups your mods sit in | `node tools/groups.js`; `set --addon X --groups dev,debt`; `auto --addon X`; `accept` writes in the moves you made in game |
+| See or set which lists a mod is in (testing, backlog, old tests now) | `node tools/groups.js`; `set --addon X --groups testing,old`; `auto --addon X`; `accept` writes in what you picked in game |
 | Is a Beta ready to promote? | `node tools/ready.js [--addon X]` |
 | Refresh the feature list | `node tools/features.js` (reads CHANGELOG.md, BACKLOG.md and GitHub releases), `--print` to show it |
 | Rebuild Tasks.lua by hand | `node tools/build-tasks.js [--tasks-only]` |

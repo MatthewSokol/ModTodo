@@ -9,10 +9,10 @@ local DAY = 86400
 -- Made-up mods, tests, features and backlog: names no real addon or character uses.
 local function DemoData(now)
     local mods = {
-        { addon = "SampleBags", title = "Sample Bags", iface = { 16001, 11509 }, score = 9.2, downloads = 140, touched = date("%Y-%m-%d", now - 2 * DAY) },
-        { addon = "DemoMailer", title = "Demo Mailer", iface = { 16001, 11509 }, score = 6.5, downloads = 52, touched = date("%Y-%m-%d", now - 9 * DAY) },
-        { addon = "ExampleQuests", title = "Example Quests", iface = { 16001, 11509 }, score = 3.1, downloads = 18, touched = date("%Y-%m-%d", now - 30 * DAY) },
-        { addon = "PracticeTimers", title = "Practice Timers", iface = { 16001, 11509 }, score = 2.4, downloads = 75, touched = date("%Y-%m-%d", now - 21 * DAY) },
+        { addon = "SampleBags", title = "Sample Bags", iface = { 16001, 11509 }, score = 72, pending = true, why = "players would notice, in progress", downloads = 140, touched = date("%Y-%m-%d", now - 2 * DAY) },
+        { addon = "DemoMailer", title = "Demo Mailer", iface = { 16001, 11509 }, score = 58, pending = true, why = "a lot waiting", downloads = 52, touched = date("%Y-%m-%d", now - 9 * DAY) },
+        { addon = "ExampleQuests", title = "Example Quests", iface = { 16001, 11509 }, score = 31, pending = false, why = "forgotten", downloads = 18, touched = date("%Y-%m-%d", now - 30 * DAY) },
+        { addon = "PracticeTimers", title = "Practice Timers", iface = { 16001, 11509 }, score = 44, pending = true, why = "quick win", downloads = 75, touched = date("%Y-%m-%d", now - 1 * DAY) },
     }
     local function T(addon, step, text, extra)
         local t = { id = addon .. "/" .. step, addon = addon, step = step, rev = "demo", added = now - 3 * DAY, text = text }
@@ -46,8 +46,7 @@ local function DemoData(now)
         F("SampleBags", "Sample Bags", "Bank tab colours", "Next", "backlog", 20, 3),
         F("DemoMailer", "Demo Mailer", "Return-to-sender reminder", "Later", "backlog", 45, 4),
     }
-    return { generated = now, mods = mods, groups = { DemoMailer = { "dev", "debt" } }, -- one mod in two groups
-         tasks = tasks, features = features, backlog = backlog }
+    return { generated = now, scored = "demo", mods = mods, tasks = tasks, features = features, backlog = backlog }
 end
 
 -- ---- swapping the data ----
@@ -119,12 +118,12 @@ local STEPS = {
     } },
     { key = "features", show = function() ns.ShowFeatures("demo", "list"); return ns.FeaturesFrame() end, lines = {
         "/mtd features: your mods' features and where each stands, from in development to alpha, Beta and released, oldest first.",
-        "The tabs along the bottom show the Backlog and the Totals per mod.",
+        "The tabs along the bottom are one window: Priorities, Testing, Backlog, Features and Totals.",
     } },
     { key = "priority", show = function() ns.ShowPriority("demo"); return ns.PriorityFrame() end, lines = {
-        "Once a day Mod Todo asks which mods ship next (/mtd priority). Their tests come first.",
-        "Mods are grouped: in development, testing debt, and other people's addons. Click a heading to fold it. Drag a mod to reorder it or change its group, and right-click it to put it in several (* marks your choices).",
-        "The groups are a starting point: you or your coding agent can change them in one small table (Priority.lua).",
+        "/mtd priority, also shown once a day: your mods in priority order, each with its next step and why it's there.",
+        "The next step decides what you're offered: a mod with a release to finish gets only the tests that block it, and a quiet one gets its old tests. Drag a mod to correct the order; right-click it to choose its lists.",
+        "The next-step rules are a starting point: you or your coding agent can change them in one small table (Priority.lua).",
     } },
     { key = "settings", show = function() local f = ns.SettingsFrame and ns.SettingsFrame(); if not (f and f:IsShown()) then ns.commands.settings.fn("") end; return ns.SettingsFrame() end, lines = {
         "/mtd settings: how many tests per popup, how often, what pops up at login, sound, and chat logging.",
