@@ -13,6 +13,7 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 - **Groups you can change:** the groups are one small table at the top of `ModTodo/Priority.lua`, each with a name and a rule, made for you or your coding agent to edit.
 
 ### Changed
+- **The priority window opens in your own order.** It used to open sorted by score, which hid the moves you'd made. "Use this order" is now "Replace my order", shows only after you sort by a column, and says what it replaces your order with.
 
 - **Shorter priority window:** the list scrolls after 14 lines instead of growing down the whole screen.
 - **Logo:** every Mod Todo window has its icon in the upper left corner.

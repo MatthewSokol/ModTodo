@@ -91,20 +91,21 @@ test("each day starts from the predicted order; an order set today stays; sortin
     ModTodoDB.prio = { order = { "AddonD", "AddonA", "AddonC", "AddonB" }, at = 1, day = "2000-01-01" }`);
   g.lua(`NS.ShowPriority("daily")`);
   assert.strictEqual(g.lua(`return order()`), "AddonB,AddonC,AddonA,AddonD", "highest score first; no score after");
-  assert.strictEqual(g.lua(`return NS.PrioViewKey()`), "score desc");
+  assert.strictEqual(g.lua(`return NS.PrioViewKey()`), "order asc", "it opens in your own order");
   assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "false", "the view matches your order");
   // you move A to the top; opening again today keeps your order
   g.lua(`NS.MoveAddon("AddonA", -1); NS.MoveAddon("AddonA", -1); NS.ShowPriority("manual")`);
   assert.strictEqual(g.lua(`return order()`), "AddonA,AddonB,AddonC,AddonD");
-  assert.strictEqual(g.lua(`return shown()`), "AddonB,AddonC,AddonA,AddonD", "the view is still sorted by score");
-  assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "true", "and offers to use it");
+  assert.strictEqual(g.lua(`return shown()`), "AddonA,AddonB,AddonC,AddonD", "reopened, it shows your order");
+  assert.strictEqual(g.lua(`return tostring(NS.PrioApply():IsShown())`), "false", "so there is nothing to replace");
   // a column header sorts the view only: downloads, most first
   g.lua(`NS.PrioHeads()[4].scripts.OnClick()`);
   assert.strictEqual(g.lua(`return shown() .. " | " .. order()`), "AddonA,AddonB,AddonC,AddonD | AddonA,AddonB,AddonC,AddonD");
   g.lua(`NS.PrioHeads()[5].scripts.OnClick()`); // last touched, newest first; none at the end
+  assert.match(g.lua(`return tostring(NS.PrioApply():IsShown()) .. " " .. NS.PrioApplyTip()`), /^true .*sorted by Last touched/);
   assert.strictEqual(g.lua(`return shown()`), "AddonB,AddonA,AddonC,AddonD");
   g.lua(`NS.PrioApply().scripts.OnClick()`);
-  assert.strictEqual(g.lua(`return order() .. " " .. NS.PrioViewKey()`), "AddonB,AddonA,AddonC,AddonD order asc", "Use this order copies it");
+  assert.strictEqual(g.lua(`return order() .. " " .. NS.PrioViewKey()`), "AddonB,AddonA,AddonC,AddonD order asc", "Replace my order copies it");
 });
 
 test("without predictions the day keeps your last order", () => {

@@ -3,7 +3,7 @@
 -- Each day starts from the predicted order (wow-mod-dev's priority.js, through Tasks.lua: a score from your
 -- requests and the mod's downloads), unless you already set one today. The order you save is what
 -- priority.js learns from. Columns show the score, downloads and last touched; clicking one sorts the view
--- only, and "Use this order" copies a sorted view into your order.
+-- only, and "Replace my order" copies a sorted view into your order. It opens in your own order.
 -- The mods sit in groups that fold (ns.PrioGroups), in a list that scrolls, so the window keeps its size.
 local _, ns = ...
 
@@ -16,7 +16,7 @@ local FAR = 3 -- a mod you moved this many places from its prediction says so
 local COLS = { { "#", 26, "order" }, { "Mod", 252, "title" }, { "Score", 56, "score" }, { "Downloads", 76, "downloads" },
     { "Last touched", 96, "touched" } }
 local win, rows, headings = nil, {}, {}
-local view = { key = "score", desc = true }
+local view = { key = "order", desc = false }
 
 local function Today() return date("%Y-%m-%d") end
 
@@ -503,8 +503,8 @@ local function Build()
         end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(c[3] == "order" and "Your order (the arrows)." or ("Sort the view by " .. c[1] ..
-                "; click again to reverse. Your order changes only with the arrows or Use this order."), 1, 1, 1, 1, true)
+            GameTooltip:SetText(c[3] == "order" and "Your own order: drag a mod or use its arrows. It saves itself." or ("Sort the view by " .. c[1] ..
+                "; click again to reverse. Your order changes only when you move a mod or click Replace my order."), 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -526,16 +526,23 @@ local function Build()
     done:SetScript("OnClick", function() win:Hide() end)
     win.done = done
     local apply = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    apply:SetSize(120, 22); apply:SetPoint("RIGHT", done, "LEFT", -6, 0); apply:SetText("Use this order")
+    apply:SetSize(136, 22); apply:SetPoint("RIGHT", done, "LEFT", -6, 0); apply:SetText("Replace my order")
     apply:SetScript("OnClick", function() SetOrder(ns.PrioView()); view.key, view.desc = "order", false; Layout() end)
     apply:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Make the order shown here your order (the # column).", 1, 1, 1, 1, true); GameTooltip:Show()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(ns.PrioApplyTip(), 1, 1, 1, 1, true); GameTooltip:Show()
     end)
     apply:SetScript("OnLeave", function() GameTooltip:Hide() end)
     win.apply = apply
     local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", PAD, 16)
     hint:SetText("Drag a mod to move it. Right-click it to pick its groups.")
+end
+
+-- The button only shows while a column sorts the list: it overwrites your own order, so it says with what.
+function ns.PrioApplyTip()
+    local by = view.key
+    for _, c in ipairs(COLS) do if c[3] == view.key then by = c[1] end end
+    return "Your own order becomes the one shown here, sorted by " .. by .. ". Moves you made are lost."
 end
 
 function ns.ShowPriority(trigger)
@@ -546,7 +553,7 @@ function ns.ShowPriority(trigger)
     -- a new day starts from the predictions; an order you set today stays
     if p.day ~= Today() then ns.ApplyPredicted() end
     p.day = Today()
-    view.key, view.desc = "score", true
+    view.key, view.desc = "order", false
     Layout()
     win.scroll:SetVerticalScroll(0)
     win:Show()
