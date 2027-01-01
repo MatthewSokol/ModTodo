@@ -12,7 +12,7 @@ test("the tour swaps in made-up tests, saves nothing, and End tour puts yours ba
   g.lua(`ModTodoDB.chatLog = "basic"; ModTodoDB.opts.perPopup = 2; realDB = ModTodoDB`);
   g.lua(`NS.commands.demo.fn("")`);
   assert.strictEqual(g.lua(`return tostring(NS.demo) .. " " .. NS.DemoStepKey() .. " " .. tostring(NS.PanelShown())`), "true popup true");
-  assert.strictEqual(g.lua(`return NS.Tasks()[1].addon .. " " .. #NS.Tasks()`), "SampleBags 6");
+  assert.strictEqual(g.lua(`return NS.Tasks()[1].addon .. " " .. #NS.Tasks()`), "SampleBags 8");
   assert.strictEqual(g.lua(`return tostring(ModTodoDB ~= realDB) .. " " .. ModTodoDB.opts.perPopup .. " " .. ModTodoDB.chatLog`), "true 2 basic");
   // answering in the tour writes only the throwaway copy and leaves no [MTD] line
   g.lua(`wow.printed = {}; LoggingChat = function() return true end; NS.Answer(NS.popup.tasks[1], "passed")`);
@@ -71,10 +71,10 @@ test("Welcome on a fresh install, What's new after an upgrade, nothing once seen
   g.lua(`ModTodoDB.lastSeenVersion = nil; ModTodoDB.sessions = 40`);
   assert.strictEqual(g.lua(`return NS.WhatsNewDue()`), "whatsnew");
   g.lua(`NS.ShowWhatsNew("whatsnew", "0.0.0")`);
-  assert.match(g.lua(`return NS.WhatsNewFrame().title:GetText()`), /What's new in Mod Todo 1\.0\.0/);
+  assert.match(g.lua(`return NS.WhatsNewFrame().title:GetText()`), /What's new in Mod Todo 1\.1\.0/);
   assert.match(g.lua(`return NS.WhatsNewFrame().body:GetText()`), /quiet moments/);
   g.lua(`NS.WhatsNewFrame().scripts.OnHide()`);
-  assert.strictEqual(g.lua(`return tostring(NS.WhatsNewDue()) .. " " .. ModTodoDB.lastSeenVersion`), "nil 1.0.0");
+  assert.strictEqual(g.lua(`return tostring(NS.WhatsNewDue()) .. " " .. ModTodoDB.lastSeenVersion`), "nil 1.1.0");
   // Take the tour starts the full tour
   g.lua(`NS.ShowWhatsNew("whatsnew"); NS.WhatsNewFrame().tour.scripts.OnClick()`);
   assert.strictEqual(g.lua(`return NS.DemoStepKey()`), "popup");

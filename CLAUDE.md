@@ -55,8 +55,8 @@ node ~/code/ModTodo/tools/queue.js add --addon <Folder> --step <row id> --text "
 |---|---|---|---|
 | popup | the test popup with three made-up tests (a bug re-test, BLOCKS BETA, BLOCKS RELEASE) | `docs/screenshots/popup.png` | any character, out of combat, away from a mailbox, AH, vendor or bank (opening one ends the tour) |
 | answers | the same popup; the tour explains the answers | none | as above |
-| tests | `/mtd tasks` with six made-up tests | `docs/screenshots/tests-window.png` | as above |
+| tests | `/mtd tasks` with eight made-up tests | `docs/screenshots/tests-window.png` | as above |
 | features | `/mtd features`, Features tab | `docs/screenshots/features.png` | as above |
-| priority | the daily priority window | `docs/screenshots/priority.png` | as above |
+| priority | the daily priority window, in its groups | `docs/screenshots/priority.png` | as above |
 | settings | `/mtd settings` | none | as above |
 | start | how to begin for real (no frame) | none | none |

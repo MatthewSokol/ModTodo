@@ -60,7 +60,7 @@ New here? Type `/mtd demo` for a two-minute tour with made-up tests: it shows th
 | `/mtd now` | Show tests that fit right now (also a keybinding) |
 | `/mtd list` | List open tasks and whether each fits right now |
 | `/mtd status` | When the next popup is due, the learned batch size, and counts |
-| `/mtd priority` | Order your mods for the next rollout (also asked once a day, starting from the predicted order, and a button in settings) |
+| `/mtd priority` | Order your mods for the next rollout (also asked once a day, starting from the predicted order, and a button in settings), in groups that fold: in development, testing debt, nothing to test, other people's addons |
 | `/mtd settings` or `/mtd options` | Settings |
 | `/mtd log off\|basic\|verbose` | Chat logging |
 | `/mtd ping` | Leave a test `[MTD]` line in the chat log |
