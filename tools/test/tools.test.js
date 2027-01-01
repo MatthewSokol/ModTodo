@@ -330,21 +330,39 @@ test("many tools writing the queue at once lose nothing: adds and a sync side by
   assert.ok(!fs.existsSync(path.join(tmp, "data", "queue.json.lock")), "the lock is gone");
 });
 
-test("groups.js: sets a mod's groups, lists the moves made in game, accepts them, and hints at a rule", () => {
+test("groups.js: sets a mod's lists, shows the picks made in game, accepts them, and hints at a rule", () => {
   const sv = path.join(svDir, "ModTodo.lua"), old = fs.existsSync(sv) ? fs.readFileSync(sv) : null;
-  const pick = (a, keys) => `["${a}"] = { ["auto"] = "dev", ["t"] = 1764000000, ${keys ? `["keys"] = { ${keys.map((k) => `"${k}"`).join(", ")} }, ` : ""}}`;
-  fs.writeFileSync(sv, `ModTodoDB = { ["prioGroups"] = { ${pick("AddonA", ["dev", "debt"])}, ${["P", "Q", "R"].map((a) => pick(a, ["debt"])).join(", ")}, ${pick("AddonZ")} } }\n`);
+  const pick = (a, keys) => `["${a}"] = { ["auto"] = "testing,backlog", ["t"] = 1764000000, ${keys ? `["keys"] = { ${keys.map((k) => `"${k}"`).join(", ")} }, ` : ""}}`;
+  fs.writeFileSync(sv, `ModTodoDB = { ["prioGroups"] = { ${pick("AddonA", ["testing", "old"])}, ${["P", "Q", "R"].map((a) => pick(a, ["backlog"])).join(", ")}, ${pick("AddonZ")}, ${pick("Gone", ["dev"])} } }\n`);
   try {
-    assert.match(run("groups.js", "set", "--addon", "AddonZ", "--groups", "debt,dev"), /Tasks\.lua/);
-    assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /groups = \{ \["AddonZ"\] = \{ "dev", "debt" \} \}/);
+    assert.match(run("groups.js", "set", "--addon", "AddonZ", "--groups", "old,testing"), /Tasks\.lua/);
+    assert.match(fs.readFileSync(path.join(addonDir, "Tasks.lua"), "utf8"), /groups = \{ \["AddonZ"\] = \{ "testing", "old" \} \}/);
     assert.throws(() => run("groups.js", "set", "--addon", "AddonZ", "--groups", "nope"));
     const list = run("groups.js");
-    assert.match(list, /AddonA +dev, debt  \(the rule says dev\)/);
+    assert.match(list, /AddonA +testing, old  \(automatic: testing,backlog\)/);
     assert.match(list, /AddonZ +automatic/);
-    assert.match(list, /3 mods went dev -> debt: a rule/);
-    assert.match(run("harvest.js", "--addon", "AddonA"), /Mods moved to other groups in game/);
-    assert.match(run("groups.js", "accept"), /Accepted 5 moves/);
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(env.MODTODO_DATA, "groups.json"), "utf8")), { AddonA: ["dev", "debt"], P: ["debt"], Q: ["debt"], R: ["debt"] });
-    assert.match(run("groups.js"), /No new moves/);
+    assert.match(list, /3 mods went testing,backlog -> backlog: a rule/);
+    assert.match(run("harvest.js", "--addon", "AddonA"), /Lists picked for mods in game/);
+    assert.match(run("groups.js", "accept"), /Accepted 5 picks/);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(env.MODTODO_DATA, "groups.json"), "utf8")), { AddonA: ["testing", "old"], P: ["backlog"], Q: ["backlog"], R: ["backlog"] });
+    assert.match(run("groups.js"), /No new picks/);
   } finally { if (old) fs.writeFileSync(sv, old); else fs.rmSync(sv); fs.rmSync(path.join(env.MODTODO_DATA, "groups.json"), { force: true }); }
+});
+
+test("a board's scores win: matched by repo folder or name, with what waits and why; nothing waiting still scores", () => {
+  const { readBoard } = require("../predict.js"), { tasksLua } = require("../store.js");
+  const f = path.join(fs.mkdtempSync(path.join(require("os").tmpdir(), "mtd-board-")), "board.json");
+  fs.writeFileSync(f, JSON.stringify({ rows: [
+    { id: "RepoA", name: "A", downloads: 7, lastWork: "2026-12-30T00:00:00Z", todo: true, ship: "Release", items: [], priority: { score: 61, why: ["quick win", "in progress"] } },
+    { id: "elsewhere", name: "Mod B", todo: false, ship: null, items: [], shots: [{}, {}], cf: [{ todo: false }], priority: { score: 0, why: [], parts: { impact: 0.4, forgotten: 0.6 } } },
+    { id: "RepoC", name: "C" } ] }));
+  const mods = [{ addon: "A", title: "A", dir: "/x/RepoA" }, { addon: "B", title: "Mod B", dir: "/x/RepoB" }, { addon: "C", title: "C", dir: "/x/RepoC" }];
+  const b = readBoard(mods, f);
+  assert.deepStrictEqual(Object.keys(b), ["A", "B"]);
+  assert.strictEqual(b.B.score, 25);
+  const { text } = tasksLua({ tasks: [] }, 1, mods, [], [], b);
+  assert.match(text, /scored = "board"/);
+  assert.match(text, /addon = "A".*score = 61, downloads = 7, touched = "2026-12-30", pending = true, why = "quick win, in progress" \}/);
+  assert.match(text, /addon = "B", title = "Mod B", iface = \{  \}, score = 25, pending = false, page = "2 screenshots" \}/);
+  assert.deepStrictEqual(readBoard(mods, f + ".missing"), {});
 });
