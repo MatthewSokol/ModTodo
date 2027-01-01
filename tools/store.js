@@ -18,6 +18,14 @@ const NEEDS = ["class", "level", "faction", "rest", "city", "wild", "reload", "i
   "frame", "group", "mounted", "fishing", "item", "spell", "money", "addon"];
 const FRAMES = ["mail", "auction", "merchant", "bank", "trainer", "trade", "flight", "guildbank"];
 
+// Mods you put in groups by hand: { AddonFolder: ["dev", "debt"] } (tools/groups.js).
+const GROUPS = path.join(DATA, "groups.json");
+const readGroups = () => (fs.existsSync(GROUPS) ? JSON.parse(fs.readFileSync(GROUPS, "utf8")) : {});
+function writeGroups(g) {
+  fs.mkdirSync(DATA, { recursive: true });
+  fs.writeFileSync(GROUPS, JSON.stringify(g, null, 2) + "\n");
+}
+
 function readQueue() {
   if (!fs.existsSync(QUEUE)) return { tasks: [] };
   return JSON.parse(fs.readFileSync(QUEUE, "utf8"));
@@ -173,6 +181,7 @@ function tasksLua(q, now = Math.floor(Date.now() / 1000), mods = myMods(), featu
     "-- The game reads this file at login and /reload.",
     `ModTodoTasks = { generated = ${now},`,
     `mods = { ${mods.map((m) => `{ addon = ${luaStr(m.addon)}, title = ${luaStr(m.title)}, iface = { ${(m.iface || []).join(", ")} }${pred(m)} }`).join(", ")} },`,
+    `groups = { ${Object.entries(readGroups()).map(([a, keys]) => `[${luaStr(a)}] = { ${keys.map(luaStr).join(", ")} }`).join(", ")} },`,
     "features = {",
     ...features.map((f) => "  { " + FEATURE_FIELDS.filter((k) => f[k] !== undefined).map((k) => `${k} = ${luaValue(f[k])}`).join(", ") + " },"),
     "},",
@@ -201,4 +210,4 @@ function buildTasks(log = console.log) {
   return { count, targets };
 }
 
-module.exports = { REPO, DATA, QUEUE, FEATURES, readFeatures, readBacklog, NEEDS, FRAMES, readQueue, writeQueue, lockQueue, updateQueue, patchQueue, revOf, clients, modTodoSVs, installedFolders, tasksLua, buildTasks, luaStr, myMods };
+module.exports = { REPO, DATA, QUEUE, FEATURES, readFeatures, readBacklog, readGroups, writeGroups, NEEDS, FRAMES, readQueue, writeQueue, lockQueue, updateQueue, patchQueue, revOf, clients, modTodoSVs, installedFolders, tasksLua, buildTasks, luaStr, myMods };
