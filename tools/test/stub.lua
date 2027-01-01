@@ -66,7 +66,7 @@ C_Timer = {
 }
 C_Map = { GetBestMapForUnit = function() return wow.mapID end }
 function GetTime() return wow.now end
-function time() return wow.epoch + wow.now end
+function time(t) if t then return os.time(t) end return wow.epoch + wow.now end
 -- the hour is fixed at 9 AM (before the daily priority question) unless a test sets wow.hour
 function date(fmt, t)
     if fmt == "%H" then return string.format("%02d", wow.hour or 9) end

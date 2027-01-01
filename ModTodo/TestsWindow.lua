@@ -1,36 +1,35 @@
--- Your open tests in a window (/mtd tasks): P, Mod, Test, Tier, Fit, Queued, Offered. Sorting works like
+-- The Testing tab of the Priorities window (/mtd tasks), your open tests: P, Mod, Test, Tier, Fit, Queued, Offered. Sorting works like
 -- the Features tab (Features.lua): a column click makes it the primary sort, earlier clicks break ties, a
 -- second click reverses it; kept in ModTodoDB.sorts.tests, and Default order goes back to level, then fit.
 -- Click a row to get that test's popup now, even out of order. Popups still come level first, then fit:
 -- this window's sort only changes what you see here.
 local _, ns = ...
 
-local H, ROW, PAD, TOP = 480, 22, 12, 68
-local COLS = { { "P", 40, "level" }, { "Mod", 150, "mod" }, { "Test", 330, "name" }, { "Tier", 96, "tier" },
-    { "Fit", 140, "fit" }, { "Queued", 82, "added" }, { "Offered", 78, "shown" } }
-local W = 2 * PAD + 30 + 6 -- the edges, the scroll bar and the first column's indent, then the columns
-for _, c in ipairs(COLS) do W = W + c[2] end
+local W, H, ROW, PAD, TOP = ns.WIN_W, ns.WIN_H, 22, 12, 68
+local COLS = { { "P", 34, "level" }, { "Mod", 138, "mod" }, { "Test", 260, "name" }, { "Tier", 96, "tier" },
+    { "Fit", 118, "fit" }, { "Queued", 80, "added" }, { "Offered", 74, "shown" } } -- together at most W - 60
 local TIER = { bug = { 0, "Bug re-test" }, beta = { 1, "Blocks Beta" }, release = { 2, "Blocks release" } }
 local UP, DOWN = " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up:14|t", " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14|t"
 local win, Layout
 local demo -- made-up rows while the demo tour shows this window
 
 -- One row per test. fit sorts best first: tests that fit now (by how well), then ones waiting for a
--- need, then snoozed or wrong scenario, then answered or waiting for a check (shown only when asked).
+-- need, then old ones kept quiet while their mod has something better to do (Priority.lua), then snoozed or wrong scenario, then answered or waiting for a check (shown only when asked).
 function ns.TestRows(showAll)
     local ctx = ns.Snapshot("list")
     local rank = {}
     for _, c in ipairs(ns.Candidates(ctx)) do rank[c.task] = c.rank end
-    local out = {}
+    local out, quiet, listed = {}, ns.QuietCheck(), ns.InList("testing")
     for _, task in ipairs(ns.Tasks()) do
         local offer, why = ns.Offerable(task, ctx)
         local fits, _, need = ns.Fits(task, ctx)
         local fit, label
-        if offer and rank[task] then fit, label = -rank[task], "|cff55ff55fits now|r"
+        if offer and quiet(task) then fit, label = 15000, "|cff888888later|r"
+        elseif offer and rank[task] then fit, label = -rank[task], "|cff55ff55fits now|r"
         elseif offer then fit, label = 10000, "needs " .. tostring(need)
         elseif why == "snoozed" or why == "wrong scenario here" then fit, label = 20000, why
         else fit, label = 30000, tostring(why) end
-        if showAll or fit < 20000 then
+        if (showAll or fit < 20000) and (listed(task.addon or "?") or ns.Blocking(task)) then
             local tier = TIER[ns.Blocking(task) or ""] or { 3, "Backlog" }
             out[#out + 1] = { task = task, level = ns.Level(task, "task"), mod = ns.ModTitle(task.addon or "?"),
                 name = ns.TaskText(task) or "", tier = tier[1], tierText = tier[2], fit = fit, fitText = label,
@@ -106,7 +105,7 @@ local function Build()
         edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
     win:SetBackdropColor(0.05, 0.06, 0.08, 0.96); win:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
     tinsert(UISpecialFrames, "ModTodoTests")
-    ns.TitleWithLogo(win, "Your open tests", PAD, -8)
+    ns.TitleWithLogo(win, "Testing", PAD, -8)
     win.demoMark = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     win.demoMark:SetPoint("TOP", 0, -10); win.demoMark:SetText("|cffff5555DEMO|r")
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 2, 2)
@@ -145,7 +144,7 @@ local function Build()
     win.empty:SetPoint("TOPLEFT", PAD + 6, -TOP - 6); win.empty:SetText("No open tests. Tasks.lua is read at login and /reload.")
     local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", PAD, 16)
-    hint:SetText("Click a test to get its popup now. Popups still come by priority, then fit.")
+    hint:SetText("Click a test to get it now. Later: kept quiet until its mod has shipped.")
     local done = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     done:SetSize(80, 22); done:SetPoint("BOTTOMRIGHT", -PAD, 10); done:SetText("Done")
     done:SetScript("OnClick", function() win:Hide() end)
@@ -157,6 +156,7 @@ local function Build()
     end)
     win.default:SetScript("OnLeave", function() GameTooltip:Hide() end)
     win:SetScript("OnHide", function() demo = nil end)
+    ns.AddTabs(win, function() return "tests" end)
 end
 
 -- demo: made-up rows to show instead of your tests (the window marks itself DEMO and offers nothing)

@@ -31,7 +31,7 @@ end
 local betaOut, betaFrom
 local function BetaOut(addon)
     local f = ModTodoTasks and ModTodoTasks.features
-    if betaFrom ~= f then
+    if not betaOut or betaFrom ~= f then
         betaOut, betaFrom = {}, f
         for _, x in ipairs(f or {}) do if x.status == "beta" then betaOut[x.addon] = true end end
     end
@@ -129,6 +129,8 @@ function ns.ModTitle(addon)
     end
     return titles[addon] or addon
 end
+
+ns.WIN_W, ns.WIN_H = 860, 480 -- every tab of the Priorities window is this big, so the tabs stay put
 
 -- A window's upper left corner: the Mod Todo logo, then its title. x, y: the logo's top left.
 function ns.TitleWithLogo(frame, text, x, y, font, size)
@@ -269,8 +271,9 @@ end
 -- then oldest.
 function ns.Candidates(ctx, filter)
     local list, weight = {}, {}
+    local quiet = ns.QuietCheck and ns.QuietCheck() -- old tests of a mod with something better to do
     for _, task in ipairs(ns.Tasks()) do
-        if ns.Offerable(task, ctx) and (not filter or filter(task)) then
+        if ns.Offerable(task, ctx) and (not filter or filter(task)) and not (quiet and quiet(task)) then
             local fits, rank = ns.Fits(task, ctx)
             local a = task.addon or "?"
             if weight[a] == nil then weight[a] = ns.AddonWeight(task.addon) end
