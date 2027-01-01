@@ -123,6 +123,7 @@ local STEPS = {
     { key = "priority", show = function() ns.ShowPriority("demo"); return ns.PriorityFrame() end, lines = {
         "Once a day Mod Todo asks which mods ship next (/mtd priority). Their tests come first.",
         "Mods are grouped: in development, testing debt, and other people's addons. Click a heading to fold it, move a mod with its arrows, or mark one Urgent.",
+        "The groups are a starting point: you or your coding agent can change them in one small table (Priority.lua).",
     } },
     { key = "settings", show = function() local f = ns.SettingsFrame and ns.SettingsFrame(); if not (f and f:IsShown()) then ns.commands.settings.fn("") end; return ns.SettingsFrame() end, lines = {
         "/mtd settings: how many tests per popup, how often, what pops up at login, sound, and chat logging.",

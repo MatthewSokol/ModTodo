@@ -152,3 +152,11 @@ test("the priority window stops growing and scrolls with many mods", () => {
   assert.ok(g.lua(`return NS.PriorityFrame():GetHeight()`) < 500);
   assert.strictEqual(g.lua(`return #NS.PrioRows()`), "45");
 });
+
+test("the groups are a table to edit: a new row with its own rule takes its mods", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, mods = {
+    { addon = "Big", title = "Big", score = 1, downloads = 90 }, { addon = "Small", title = "Small", score = 1, downloads = 3 } }, tasks = {} }` });
+  g.lua(`table.insert(NS.PRIO_GROUPS, 1, { key = "popular", title = "Popular", tip = "x", has = function(m) return (m.downloads or 0) >= 50 end })
+    NS.ShowPriority("manual")`);
+  assert.strictEqual(g.lua(`local t = {} for _, e in ipairs(NS.PrioGroups()) do t[#t + 1] = e.key .. ":" .. table.concat(e.mods, ",") end return table.concat(t, " ")`), "popular:Big dev:Small");
+});

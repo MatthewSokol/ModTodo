@@ -85,32 +85,52 @@ local function PredictedRanks()
     return out
 end
 
--- ---- groups ----
--- Found from the data, nothing to set up: your mods (the task list's mods) with a feature that isn't fully
--- released, or nothing released yet, are in development; the rest of yours have tests left or don't; an
--- addon that only has tests queued is someone else's. fold: starts folded.
-local GROUPS = {
-    { key = "dev", title = "In development", tip = "Your mods with a feature on the way: an open pull request, not released yet, Alpha or Beta. A mod with nothing released yet is here too." },
-    { key = "debt", title = "Testing debt", tip = "Your mods with every feature released, and tests still open." },
-    { key = "clear", title = "Nothing to test", fold = true, tip = "Your mods with every feature released and no open tests." },
-    { key = "others", title = "Other people's addons", fold = true, tip = "Addons that aren't yours, with tests queued." },
+-- ---- groups: yours to change ----
+-- THE PLACE TO EDIT. These four are a starting point: you, or your coding agent, can rename them, change
+-- their rules, or add and remove rows to match how you work. They show in this order; a mod goes into the
+-- first group whose `has` says yes, and into the last group if none does.
+--   key    names the group in ModTodoDB.prioFold (folded or not); keep it unique
+--   title  the heading; tip: its tooltip; fold = true: starts folded
+--   has(m) m.addon, m.title, m.mine (in the task list's mods, so you develop it), m.tests (open tests),
+--          m.inFlight (a feature in an open pull request, not released, Alpha or Beta), m.shipped (a released
+--          feature), and for a mod with a prediction m.score, m.downloads, m.touched ("YYYY-MM-DD")
+-- For example, a group of mods people actually use:
+--   { key = "popular", title = "Popular", tip = "50 downloads or more.", has = function(m) return (m.downloads or 0) >= 50 end },
+ns.PRIO_GROUPS = {
+    { key = "dev", title = "In development", has = function(m) return m.mine and (m.inFlight or not m.shipped) end,
+        tip = "Your mods with a feature on the way: an open pull request, not released yet, Alpha or Beta. A mod with nothing released yet is here too." },
+    { key = "debt", title = "Testing debt", has = function(m) return m.mine and m.tests > 0 end,
+        tip = "Your mods with every feature released, and tests still open." },
+    { key = "clear", title = "Nothing to test", fold = true, has = function(m) return m.mine end,
+        tip = "Your mods with every feature released and no open tests." },
+    { key = "others", title = "Other people's addons", fold = true, has = function() return true end,
+        tip = "Addons that aren't yours, with tests queued." },
 }
 local IN_FLIGHT = { indev = true, dev = true, alpha = true, beta = true }
 
 -- { addon = group key }, and { addon = open tests }, for these mods.
 local function GroupOf(list)
-    local mine, anyMine, flight, shipped, tests, out = {}, false, {}, {}, {}, {}
-    for _, m in ipairs((ModTodoTasks and ModTodoTasks.mods) or {}) do mine[m.addon] = true; anyMine = true end
+    local info, tests, out = {}, {}, {}
+    for _, a in ipairs(list) do info[a] = { addon = a, title = ns.ModTitle(a), tests = 0 } end
+    local mods = (ModTodoTasks and ModTodoTasks.mods) or {}
+    for _, m in ipairs(mods) do
+        local i = info[m.addon]
+        if i then i.mine, i.score, i.downloads, i.touched = true, m.score, m.downloads, m.touched end
+    end
     for _, f in ipairs(ns.Features()) do
-        if IN_FLIGHT[f.status] then flight[f.addon] = true elseif f.status == "released" then shipped[f.addon] = true end
+        local i = info[f.addon]
+        if i and IN_FLIGHT[f.status] then i.inFlight = true elseif i and f.status == "released" then i.shipped = true end
     end
     for _, t in ipairs(ns.Tasks()) do
-        if t.addon and ns.State(t).status ~= "done" then tests[t.addon] = (tests[t.addon] or 0) + 1 end
+        local i = info[t.addon or ""]
+        if i and ns.State(t).status ~= "done" then i.tests = i.tests + 1 end
     end
     for _, a in ipairs(list) do
-        if anyMine and not mine[a] then out[a] = "others"
-        elseif anyMine and (flight[a] or not shipped[a]) then out[a] = "dev"
-        else out[a] = tests[a] and "debt" or "clear" end
+        local m = info[a]
+        tests[a] = m.tests
+        if #mods == 0 then m.mine, m.shipped = true, true end -- a hand-made task list without mods: all yours
+        out[a] = ns.PRIO_GROUPS[#ns.PRIO_GROUPS].key
+        for _, g in ipairs(ns.PRIO_GROUPS) do if g.has(m) then out[a] = g.key; break end end
     end
     return out, tests
 end
@@ -120,7 +140,7 @@ function ns.PrioGroups(list)
     list = list or ns.PrioView()
     local group, tests = GroupOf(list)
     local out, fold = {}, ModTodoDB.prioFold or {}
-    for _, g in ipairs(GROUPS) do
+    for _, g in ipairs(ns.PRIO_GROUPS) do
         local e = { key = g.key, title = g.title, tip = g.tip, mods = {}, tests = 0, folded = g.fold or false }
         if fold[g.key] ~= nil then e.folded = fold[g.key] end
         for _, a in ipairs(list) do
