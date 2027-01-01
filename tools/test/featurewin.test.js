@@ -99,9 +99,9 @@ test("in development is a stage of the list; the backlog has its own tab, waited
   "E:1/0/0/0 A:1/1/1/2 | 2/1/2 400,400", "a mod with only backlog has no last change and stays out of newest/median/oldest");
   assert.strictEqual(g.lua(`return tostring(NS.StaleDays("A") ~= nil) .. " " .. tostring(NS.StaleDays("E"))`), "true nil",
     "only built, unreleased features count toward staleness");
-  // three tabs along the bottom; clicking Backlog switches to it
-  g.lua(`NS.ShowFeatures("manual", "list"); local tabs = NS.FeaturesTabs(); tabs[2].scripts.OnClick()`);
-  assert.strictEqual(g.lua(`local t = NS.FeaturesTabs(); return #t .. " " .. t[1].which .. "," .. t[2].which .. "," .. t[3].which`), "3 list,backlog,totals");
+  // the tabs along the bottom; clicking Backlog switches to it
+  g.lua(`NS.ShowFeatures("manual", "list"); local tabs = NS.FeaturesTabs(); tabs[3].scripts.OnClick()`);
+  assert.strictEqual(g.lua(`local t = NS.FeaturesTabs(); local n = {} for i, x in ipairs(t) do n[i] = x.which end return table.concat(n, ",")`), "priority,tests,backlog,list,totals");
   assert.strictEqual(g.lua(`return tostring(_G.ModTodoFeaturesBacklog.shown)`), "true");
   assert.strictEqual(g.lua(`return tostring(_G.ModTodoFeaturesList.shown)`), "false");
 });

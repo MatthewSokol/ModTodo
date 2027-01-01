@@ -103,7 +103,7 @@ function ns.Tick()
         ns.loginAt = nil
         if ns.popup then return end
     end
-    -- Once a day, from noon: which mods ship next? Not mid-fishing or in an instance.
+    -- Once a day, from noon: your priorities. Not mid-fishing or in an instance.
     if ns.Opt("dailyPrio") and not semi and not IsInInstance() and ns.PrioDue() then ns.ShowPriority("daily") return end
     if ns.Opt("opportunities") and ns.Pop("place", FreshSituational, light) then return end
     if time() < (db.dueAt or 0) then return end

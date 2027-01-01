@@ -6,21 +6,24 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 
 ### Added
 
-- **Groups in the priority window:** `/mtd priority` sorts your mods into In development (a feature on the way), Testing debt (all released, tests still open), Nothing to test, and Other people's addons. Click a heading to fold or unfold it; the last two start folded, and your choice is remembered. Each heading counts its mods and tests. The arrows move a mod within its group; its number is still its place in your whole order.
-- **Drag mods in the priority window:** drag one up or down to reorder it, or into another group. A gold line shows where it lands, and the list scrolls at its edges. The arrows still work.
-- **Right-click a mod to pick its groups:** tick one or several (it shows in each), or go back to Automatic. A gold * marks the mods you placed.
-- **`tools/groups.js`:** sets a mod's groups from a file, lists the moves you made in game, and writes them in (`accept`). Your pick in game wins until the file says the same. When several mods moved the same way it says the rule may be wrong. `tools/harvest.js` lists the moves too.
-- **Groups you can change:** the groups are one small table at the top of `ModTodo/Priority.lua`, each with a name and a rule, made for you or your coding agent to edit.
+- **Priorities:** `/mtd priority` is one ranked list of your mods, each with its score, why it's there and its next step: Fix, Test to ship, Ship, Freshen up (nothing waiting and untouched for 14 days), Page work, or Nothing now. It replaces "Which mods ship next?".
+- **One window with tabs:** Priorities, Testing, Backlog, Features and Totals sit along the bottom edge. `/mtd tasks` and `/mtd features` open their own tab.
+- **Tests follow the next step:** a mod with a release to finish offers only the tests that block it. Its old tests stay quiet until it ships, and the Testing tab marks them "later". A quiet mod gets its old tests. A test at P2 or higher, a check that's due and a rare chance always come, and clicking any test still gets it.
+- **Drag a mod to correct the order,** or use its arrows. The correction counts on the following days too, and halves every week.
+- **Right-click a mod to choose its lists:** show it in Testing, in Backlog, or offer its old tests now. A gold * marks your choices. `tools/groups.js` sets the same from a file, shows what you picked in game and writes it in (`accept`).
+- **Scores from your own board:** `boardFile` in the config names a JSON file with a score and what's waiting per mod (`tools/predict.js` has the format). Without one, nothing is kept quiet.
+- **Rules you can change:** the next steps are one small table at the top of `ModTodo/Priority.lua`, made for you or your coding agent to edit.
 
 ### Changed
-- **The priority window opens in your own order.** It used to open sorted by score, which hid the moves you'd made. "Use this order" is now "Replace my order", shows only after you sort by a column, and says what it replaces your order with.
 
-- **Shorter priority window:** the list scrolls after 14 lines instead of growing down the whole screen.
+- **The priority window opens in your own order,** and keeps one size. It used to open sorted by score, which hid the moves you'd made. "Use this order" is now "Replace my order", shows only after you sort by a column, and says what it replaces your order with.
+- **Backlog tab:** within a priority level, the mods you haven't touched longest come first.
 - **Logo:** every Mod Todo window has its icon in the upper left corner.
 - **Described as what it is, a template:** the README says Mod Todo is made to be reshaped, and where to start.
 
 ### Fixed
 
+- **Task lists without features:** a hand-made list that names no features no longer causes a Lua error when a test blocks a release.
 - **Tests window:** the Offered column no longer runs past the window's edge and under the scroll bar.
 - **Mod names:** the Tests window and popups show a mod's title ("Sample Bags") from the start, not its folder name until you had opened the priority window.
 

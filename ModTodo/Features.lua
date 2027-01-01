@@ -1,25 +1,27 @@
 -- Your public mods' features and where each stands, at every character login (once things settle, at a
--- quiet moment) and with /mtd features. Tabs along the bottom edge:
+-- quiet moment) and with /mtd features. Three of the Priorities window's tabs (along the bottom edge; the
+-- other two are Priority.lua and TestsWindow.lua):
 --   Features: in development (open feature/ PRs) in blue, not released in red, alpha in orange, Beta in
 --     yellow, released in green and hidden unless "Show released". Oldest status first.
---   Backlog: each mod's BACKLOG.md items not done yet, waited longest first.
+--   Backlog: each mod's BACKLOG.md items not done yet, by level, then the mods you haven't touched longest.
 --   Totals: counts per mod and stage, and overall.
 -- Each row has a soft tint and a bar of its colour. Click a column header to sort by it, again to reverse.
 -- The lists come from tools/features.js, through Tasks.lua.
 local _, ns = ...
 
-local W, H, ROW, PAD, TOP = 792, 480, 22, 12, 68
+local W, H, ROW, PAD, TOP = ns.WIN_W, ns.WIN_H, 22, 12, 68
 local BG = { backlog = { 0.72, 0.72, 0.76 }, indev = { 0.55, 0.75, 1 }, dev = { 1, 0.6, 0.6 }, alpha = { 1, 0.75, 0.5 },
     beta = { 1, 0.9, 0.5 }, released = { 0.6, 0.9, 0.6 } }
 local LABEL = { backlog = "Backlog", indev = "In development", dev = "Not released", alpha = "Alpha", beta = "Beta", released = "Released" }
 -- { header, width, sort key }. Click a header to sort by it; click it again to reverse.
-local LIST_COLS = { { "P", 40, "level" }, { "Mod", 180, "mod" }, { "Feature", 310, "name" }, { "Status", 110, "status" }, { "Since", 90, "at" } }
-local BACKLOG_COLS = { { "P", 40, "level" }, { "Mod", 180, "mod" }, { "Item", 340, "name" }, { "List", 80, "ver" }, { "Waiting", 90, "at" } }
+local LIST_COLS = { { "P", 40, "level" }, { "Mod", 180, "mod" }, { "Feature", 378, "name" }, { "Status", 110, "status" }, { "Since", 90, "at" } }
+local BACKLOG_COLS = { { "P", 40, "level" }, { "Mod", 180, "mod" }, { "Item", 328, "name" }, { "List", 76, "ver" }, { "Waiting", 84, "at" }, { "Mod quiet", 90, "idle" } }
 local TOTAL_COLS = { { "Mod", 160, "mod" }, { "Backlog", 62, "backlog" }, { "In dev", 56, "indev" }, { "Not released", 84, "dev" },
     { "Alpha", 50, "alpha" }, { "Beta", 48, "beta" }, { "Released", 70, "released" }, { "Features", 64, "total" }, { "Last change", 100, "last" } }
 local STAGES = { "backlog", "indev", "dev", "alpha", "beta", "released" }
 local STATUS_RANK = { backlog = 0, indev = 1, dev = 2, alpha = 3, beta = 4, released = 5 } -- how far along it is
-local TABS = { { "list", "Features" }, { "backlog", "Backlog" }, { "totals", "Totals" } }
+local TABS = { { "priority", "Priorities" }, { "tests", "Testing" }, { "backlog", "Backlog" }, { "list", "Features" }, { "totals", "Totals" } }
+local TITLES = { list = "Features: what's waiting", backlog = "Backlog", totals = "Totals" }
 local win
 local tab, showReleased = "list", false
 -- Sorting works the way most sites do: click a column to sort by it, and the order you had before breaks
@@ -29,8 +31,8 @@ local tab, showReleased = "list", false
 -- ModTodoDB.sorts; Default goes back to priority, then oldest (Totals: least recent change first).
 -- The tests window (TestsWindow.lua) shares all of this: its default is level, then fit.
 local DATE_KEYS = { at = true, last = true, added = true }
-local COUNT_KEYS = { backlog = true, indev = true, dev = true, alpha = true, beta = true, released = true, total = true, shown = true }
-local DEFAULT_SORT = { list = { { "level", false } }, backlog = { { "level", false } }, totals = { { "last", false } },
+local COUNT_KEYS = { backlog = true, indev = true, dev = true, alpha = true, beta = true, released = true, total = true, shown = true, idle = true }
+local DEFAULT_SORT = { list = { { "level", false } }, backlog = { { "level", false }, { "idle", true } }, totals = { { "last", false } },
     tests = { { "level", false }, { "fit", false } } }
 local MAX_KEYS = 4
 local function FirstDesc(k) return (DATE_KEYS[k] or COUNT_KEYS[k]) and true or false end
@@ -103,8 +105,10 @@ function ns.FeatureRows(withReleased, key, desc)
 end
 
 function ns.BacklogRows(key, desc)
-    local out = {}
-    for _, b in ipairs(ns.Backlog()) do out[#out + 1] = b end
+    local out, info, shown = {}, ns.ModInfo(), ns.InList("backlog")
+    for _, b in ipairs(ns.Backlog()) do
+        if shown(b.addon) then b.idle = info[b.addon] and info[b.addon].idle or nil; out[#out + 1] = b end
+    end
     return ns.SortRows(out, key or "level", desc, "backlog")
 end
 
@@ -260,18 +264,30 @@ local HINTS = {
     totals = "Features count in development onward; backlog items are counted apart.",
 }
 
-local function RefreshTabs()
-    for _, t in ipairs(win.tabs) do
-        local selected = t.which == tab
+-- ---- the tabs ----
+-- One window to you, three frames underneath: a tab of another frame opens it where this one is.
+local function Selected(frame)
+    for _, t in ipairs(frame.tabs) do
+        local selected = t.which == frame.tabNow()
         if t.plain then t:SetEnabled(not selected) else pcall(selected and PanelTemplates_SelectTab or PanelTemplates_DeselectTab, t) end
     end
+end
+function ns.OpenTab(which, from)
+    local x, y = from:GetLeft(), from:GetTop()
+    local get = which == "priority" and ns.PriorityFrame or which == "tests" and ns.TestsWindow or ns.FeaturesFrame
+    if get() ~= from then from:Hide() end
+    if which == "priority" then ns.ShowPriority("tab") elseif which == "tests" then ns.ShowTests() else ns.ShowFeatures("tab", which) end
+    local to = get()
+    if to ~= from and x and y then to:ClearAllPoints(); to:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y) end
+    if ns.demo then ns.DemoMark(to) end
 end
 
 Layout = function()
     Show(win.list, tab == "list"); Show(win.backlog, tab == "backlog"); Show(win.totals, tab == "totals")
     win.released:SetShown(tab == "list")
     win.hint:SetText(HINTS[tab])
-    RefreshTabs()
+    Selected(win)
+    win.title:SetText(TITLES[tab])
     if tab == "list" then
         Headers(win.list, "list")
         local list = ns.FeatureRows(showReleased, SortKeys("list"))
@@ -286,7 +302,7 @@ Layout = function()
         Headers(win.backlog, "backlog")
         local list = ns.BacklogRows(SortKeys("backlog"))
         Fill(win.backlog, list, function(r, b, i)
-            Paint(r, i, "backlog", { "", b.mod or b.addon, b.name, b.ver or "", Waited(b.at) }, 4)
+            Paint(r, i, "backlog", { "", b.mod or b.addon, b.name, b.ver or "", Waited(b.at), b.idle and (b.idle .. (b.idle == 1 and " day" or " days")) or "-" }, 4)
             LevelCell(r, b, "backlog")
             r.tip = (b.name or "") .. " (" .. (b.ver or "backlog") .. ", added " .. Day(b.at) .. ")\n" .. (b.text or "")
         end)
@@ -325,11 +341,12 @@ end
 
 -- Real tabs hanging off the bottom edge, like the character window's; plain buttons if this client lacks
 -- the tab template.
-local function Tabs()
-    win.tabs = {}
+-- now(): the tab a frame is showing.
+function ns.AddTabs(win, now)
+    win.tabs, win.tabNow = {}, now
     local useTabs = PanelTemplates_TabResize and PanelTemplates_SelectTab and PanelTemplates_DeselectTab
     for i, t in ipairs(TABS) do
-        local name, b = "ModTodoFeaturesTab" .. i, nil
+        local name, b = (win:GetName() or "ModTodo") .. "Tab" .. i, nil
         if useTabs then
             b = CreateFrame("Button", name, win, "PanelTabButtonTemplate")
             if not (b.Text or _G[name .. "Text"]) then useTabs = false; b:Hide(); b = nil end
@@ -345,9 +362,10 @@ local function Tabs()
             b:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 8 + (i - 1) * 94, -2)
         end
         b.which = t[1]
-        b:SetScript("OnClick", function() tab = t[1]; Layout() end)
+        b:SetScript("OnClick", function() ns.OpenTab(t[1], win) end)
         win.tabs[i] = b
     end
+    Selected(win)
 end
 
 local function Build()
@@ -364,7 +382,7 @@ local function Build()
     win:SetBackdropColor(0.05, 0.06, 0.08, 0.96)
     win:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
     tinsert(UISpecialFrames, "ModTodoFeatures") -- Esc closes it
-    ns.TitleWithLogo(win, "Your mods' features: what's waiting", PAD, -8)
+    win.title = ns.TitleWithLogo(win, "", PAD, -8)
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     local cb = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
@@ -390,11 +408,11 @@ local function Build()
     win.default:SetScript("OnClick", function() if ModTodoDB.sorts then ModTodoDB.sorts[tab] = nil end; Layout() end)
     win.default:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(tab == "totals" and "Back to least recent change first." or "Back to priority first (P0 at the top), then oldest.", 1, 1, 1, 1, true)
+        GameTooltip:SetText(tab == "totals" and "Back to least recent change first." or tab == "backlog" and "Back to priority first (P0 at the top), then the mods you haven't touched longest." or "Back to priority first (P0 at the top), then oldest.", 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     win.default:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    Tabs()
+    ns.AddTabs(win, function() return tab end)
     -- the login tests wait while this is open, and still come once it closes
     win:SetScript("OnHide", function() if ns.loginAt then ns.loginAt = math.max(ns.loginAt, GetTime() + 5) end end)
 end

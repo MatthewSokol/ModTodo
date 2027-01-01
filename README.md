@@ -12,7 +12,8 @@ Mod Todo has two halves. The addon offers your tests in game. Node tools on your
 
 Most addons are like macOS or Windows: finished, and the same for everyone. Mod Todo is closer to Linux. It works as it comes, but it's really a starting point for your own test setup, and you or your AI coding agent are expected to open it up and change it.
 
-- **The mod groups** in the daily priority window (in development, testing debt, nothing to test, other people's addons) are only defaults. They're one small table, `ns.PRIO_GROUPS` in [ModTodo/Priority.lua](ModTodo/Priority.lua): each row is a name and a rule. Ask your agent for something like "group my mods by downloads" or "add a group for mods I haven't touched in a month". For a single mod, drag it or right-click it in the game; `tools/groups.js` shows your agent what you moved, so it can keep those choices or suggest a better rule.
+- **The next steps** in the Priorities window (fix, test to ship, ship, freshen up, page work, nothing now) are only defaults. They're one small table, `ns.NEXT_STEPS` in [ModTodo/Priority.lua](ModTodo/Priority.lua): each row is a name, a rule, and whether the mod's old tests are offered meanwhile. Ask your agent for something like "call a mod cold after 30 days" or "put mods with 50 downloads first". For a single mod, drag it or right-click it in the game; `tools/groups.js` shows your agent the lists you picked, so it can keep them or suggest a better rule.
+- **The score** comes from a file you can make any way you like: `boardFile` in the config ([docs/tools.md](docs/tools.md)).
 - **Your folders and checklist names** go in `modtodo.config.json` ([docs/tools.md](docs/tools.md)).
 - **Everything else** is plain Lua and Node, with no build step and tests in `tools/test` that tell you or your agent when a change breaks something.
 
@@ -26,7 +27,7 @@ All from the demo tour (`/mtd demo`): the mods and tests are made up.
 
 ![The Features window: each mod's features and where they stand](docs/screenshots/features.png)
 
-![The daily window that asks which mods ship next](docs/screenshots/priority.png)
+![The daily window with your mods in order](docs/screenshots/priority.png)
 
 ## How it works
 
@@ -41,7 +42,7 @@ All from the demo tour (`/mtd demo`): the mods and tests are made up.
   - **Bad time:** not now, and why: busy with external testing or dev, questing, farming, a dungeon or nearby, busy with work, not enough time, or other (write why). That test moves a little down the list and waits an hour, and nothing else pops up on its own for 10 minutes (an hour for external testing), so you can get on with what you were doing. Each Bad time lowers it a bit more, up to three times.
 - **Every test says about how long it takes** (`~3 min`), and the popup's title adds up its tests. The login popup, and a popup while you fish, prefer tests of a minute or less.
 - **Tests that need a reload or another character come in two parts.** Part 1, marked **SETUP**, is the doing: click **Done** when you have. Part 2, marked **VALIDATION**, is the check. It waits for your next `/reload`, your next login, or a login on a different character, whichever the test needs (its row says which), and then comes first. You never have to reload on purpose.
-- **You pick which mods ship next.** Once a day, from noon and at a quiet moment, a small window lists every mod you develop (each addon repo in `~/code`), with how many tests each has waiting. Drag them into order (or use the arrows) and mark one Urgent if you like. Drag a mod to another group, or right-click it to put it in several. Your order decides which tests come first: the top three mods get a strong lift, and every other mod you ordered a small one, so even near the bottom your order breaks ties. An Urgent mod's tests come before every other mod's backlog, even a test waiting for the window you just opened. The dev sessions see your order too, through `tools/harvest.js`.
+- **Your priorities, once a day.** From noon, at a quiet moment, the Priorities window lists every mod you develop (each addon repo in `~/code`) in order, each with its next step and why it's there. Drag a mod or use its arrows to correct the order, and mark one Urgent if you like. The top mods' tests come first, and a mod with a release to finish offers only the tests that block it. Testing, Backlog, Features and Totals are tabs of the same window.
 - **Answers reach Claude within minutes.** Your first answer each session turns on the game's chat log (what `/chatlog` does), and each answer leaves one grey `[MTD]` line in chat. `tools/chatlog.js` reads only those lines from `Logs\WoWChatLog.txt`, so a fix can start before you log out. Turn it off in settings, or with `/chatlog`.
 - **It learns your batch size.** It starts from your setting (1–5 tasks per popup) and adjusts to how many you actually get through. It tracks this separately for cities, the open world and instances.
 - **It learns when you're busy.** Say Bad time (or close the popup) a few times at the same kind of moment, say whenever the mailbox opens in a city, and tests stop popping up there on their own for a while. The reason you pick says what to learn: the time of day (busy with work), what you're doing (questing, farming, dungeons, which it notices from the game's own events), the group you're in, or that you're short on time (then only quick tests). Answering tests you asked for with `/mtd now` teaches it good moments too. `/mtd moments` shows what it learned.
@@ -70,7 +71,7 @@ New here? Type `/mtd demo` for a two-minute tour with made-up tests: it shows th
 | `/mtd now` | Show tests that fit right now (also a keybinding) |
 | `/mtd list` | List open tasks and whether each fits right now |
 | `/mtd status` | When the next popup is due, the learned batch size, and counts |
-| `/mtd priority` | Order your mods for the next rollout (also asked once a day, starting from the predicted order, and a button in settings), in groups that fold: in development, testing debt, nothing to test, other people's addons |
+| `/mtd priority` | Your mods in priority order, each with its next step (also shown once a day, and a button in settings). Tabs along the bottom: Testing, Backlog, Features, Totals |
 | `/mtd settings` or `/mtd options` | Settings |
 | `/mtd log off\|basic\|verbose` | Chat logging |
 | `/mtd ping` | Leave a test `[MTD]` line in the chat log |

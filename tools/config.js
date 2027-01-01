@@ -27,6 +27,8 @@ module.exports = {
     ? file.checklistFiles : ["TESTING.md", "docs/release-checklist.md", "docs/RELEASE.md"],
   // Optional: a priority prediction (see tools/predict.js). Empty script: skipped.
   priorityFile: pick("MODTODO_PRIORITY", "priorityFile", path.join(os.homedir(), ".claude", "wow-mod-priority", "priority.json")),
+  // Optional: a board with a score per mod and what waits in it (see tools/predict.js). Wins over priorityFile.
+  boardFile: pick("MODTODO_BOARD", "boardFile", path.join(os.homedir(), ".claude", "mods-board", "board.json")),
   priorityScript: process.env.MODTODO_PRIORITY_SCRIPT ?? home(file.priorityScript ??
     path.join(os.homedir(), ".claude", "skills", "wow-mod-dev", "scripts", "priority.js")),
 };

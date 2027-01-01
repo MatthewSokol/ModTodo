@@ -1,21 +1,63 @@
--- Once a day (from noon, at a quiet moment): which mods ship next? Up/down arrows order them, and one can
--- be Urgent. Tests are weighted by it (ns.AddonWeight). Also /mtd priority and a button in settings.
--- Each day starts from the predicted order (wow-mod-dev's priority.js, through Tasks.lua: a score from your
--- requests and the mod's downloads), unless you already set one today. The order you save is what
--- priority.js learns from. Columns show the score, downloads and last touched; clicking one sorts the view
--- only, and "Replace my order" copies a sorted view into your order. It opens in your own order.
--- The mods sit in groups that fold (ns.PrioGroups), in a list that scrolls, so the window keeps its size.
+-- Priorities (/mtd priority): one ranked list of your mods, each with its next step and why it's there. It
+-- asks once a day too (from noon, at a quiet moment). Tests are weighted by your order (ns.AddonWeight),
+-- and a mod's next step decides which of its tests are offered (ns.QuietCheck).
+-- Each day starts from the scores in Tasks.lua (tools/predict.js), corrected by what you moved: a drag or an
+-- arrow nudges that mod's score, and the nudge halves every week. Clicking a column sorts the view only, and
+-- "Replace my order" copies a sorted view into your order. It opens in your own order.
+-- The other tabs of the window are TestsWindow.lua (Testing) and Features.lua (Backlog, Features, Totals).
 local _, ns = ...
 
+-- ---- next steps and lists: yours to change ----
+-- THE PLACE TO EDIT. These rules are a starting point: you, or your coding agent, can rename them, change
+-- when they apply, or add and remove rows to match how you work. A mod gets the first step whose `has` says
+-- yes.
+--   key      keep it unique; title: what the list shows; color: its text colour; tip: its tooltip
+--   has(m)   m.addon, m.title, m.score, m.downloads, m.touched ("YYYY-MM-DD"), m.why, and
+--            m.idle      days since it was last worked on (nil: unknown)
+--            m.pending   changes wait for a release
+--            m.unsure    no board says what waits (tools/predict.js): pending is then a feature that isn't
+--                        released, and its old tests are never kept quiet, as they may be that feature's
+--            m.page      screenshots or page updates left, in words (nil: none)
+--            m.retests, m.failed, m.blockers   open re-tests of a fix, failed tests, open tests that block a release
+--            m.tests, m.ideas                  all open tests, and backlog items
+--   count(m) optional: a few words after the title
+--   old      true: its old tests (ones that block nothing) are offered too. Without it they stay quiet.
+-- For example, mods people actually use, before anything else waiting to ship:
+--   { key = "popular", title = "Ship first", color = "55ff55", tip = "50 downloads or more, and changes waiting.",
+--     has = function(m) return m.pending and (m.downloads or 0) >= 50 end },
+ns.COLD_DAYS = 14 -- untouched this long, with nothing waiting: time to freshen it up
+local function N(n, what) return string.format("%d %s%s", n, what, n == 1 and "" or "s") end
+ns.NEXT_STEPS = {
+    { key = "fix", title = "Fix", color = "ff6666", has = function(m) return m.retests + m.failed > 0 end,
+        count = function(m) return m.retests > 0 and N(m.retests, "re-test") or N(m.failed, "failed test") end,
+        tip = "A test failed, or a fix waits for its re-test. Its re-tests are offered first; its old tests stay quiet." },
+    { key = "test", title = "Test to ship", color = "ffd200", has = function(m) return m.blockers > 0 end,
+        count = function(m) return N(m.blockers, "test") end,
+        tip = "These tests block its next release. Only they are offered; its old tests stay quiet until it ships." },
+    { key = "ship", title = "Ship", color = "55ff55", has = function(m) return m.pending end,
+        tip = "Changes are waiting, and no test in the queue blocks them." },
+    { key = "fresh", title = "Freshen up", color = "77bbff", old = true,
+        has = function(m) return (m.idle or ns.COLD_DAYS) >= ns.COLD_DAYS and m.tests + m.ideas > 0 end,
+        count = function(m) return (m.ideas > 0 and N(m.ideas, "idea") or "") .. (m.ideas > 0 and m.tests > 0 and ", " or "") .. (m.tests > 0 and N(m.tests, "old test") or "") end,
+        tip = "Nothing is waiting and it's been quiet for a while: pick an idea from its backlog, or work off some old tests." },
+    { key = "page", title = "Page work", color = "cc99ff", has = function(m) return m.page end, count = function(m) return m.page end,
+        tip = "Its code has shipped. Only screenshots or its download page are left, outside normal play." },
+    { key = "rest", title = "Nothing now", color = "888888", has = function() return true end,
+        tip = "Nothing is waiting, and you worked on it recently." },
+}
+-- What a right-click on a mod can switch, one or several at once.
+ns.MOD_LISTS = {
+    { key = "testing", title = "Show in Testing", on = true },
+    { key = "backlog", title = "Show in Backlog", on = true },
+    { key = "old", title = "Offer its old tests now" }, -- on by itself when its next step says so (old = true)
+}
+
 local ASK_HOUR = 12 -- not before noon, local time
-local W, ROW, PAD, TOP = 664, 24, 12, 58
-local SHOWN = 14 -- lines before the list scrolls
-local FAR = 3 -- a mod you moved this many places from its prediction says so
--- { header, width, sort key }; the first click on a column sorts best first (highest score, most
--- downloads, most recently touched), the next reverses it
-local COLS = { { "#", 26, "order" }, { "Mod", 252, "title" }, { "Score", 56, "score" }, { "Downloads", 76, "downloads" },
-    { "Last touched", 96, "touched" } }
-local win, rows, headings = nil, {}, {}
+local ROW, PAD, TOP = 24, 12, 58
+local NUDGE_HALF = 7 * 86400 -- a correction of yours halves in this long
+-- { header, width, sort key }; the first click on a column sorts best first, the next reverses it
+local COLS = { { "#", 30, "order" }, { "Mod", 234, "title" }, { "Next step", 190, "step" }, { "Score", 56, "score" }, { "Why it's here", 190, "why" } }
+local win, rows = nil, {}
 local view = { key = "order", desc = false }
 
 local function Today() return date("%Y-%m-%d") end
@@ -31,11 +73,141 @@ end
 function ns.PriorityShown() return win ~= nil and win:IsShown() end
 function ns.PriorityFrame() return win end
 
--- The prediction for a mod (score, downloads, touched), or nil.
+-- The task list's entry for a mod (score, downloads, touched, pending, why), or nil without a score.
 function ns.Predicted(addon)
     for _, m in ipairs((ModTodoTasks and ModTodoTasks.mods) or {}) do
         if m.addon == addon then return m.score and m or nil end
     end
+end
+
+-- ---- what a mod needs next ----
+local IN_FLIGHT = { indev = true, dev = true, alpha = true, beta = true }
+local function DaysSince(day)
+    local y, m, d = tostring(day or ""):match("^(%d+)-(%d+)-(%d+)$")
+    if not y then return nil end
+    return math.max(0, math.floor((time() - time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 0 })) / 86400))
+end
+
+-- What the rules read, per mod you develop: { addon = m }. Without a mods list (a hand-made Tasks.lua), every
+-- mod with tests is yours.
+function ns.ModInfo()
+    local info = {}
+    local function New(a) local m = { addon = a, title = ns.ModTitle(a), tests = 0, blockers = 0, retests = 0, failed = 0, ideas = 0, unsure = true }; info[a] = m; return m end
+    local mods = (ModTodoTasks and ModTodoTasks.mods) or {}
+    for _, x in ipairs(mods) do
+        local m = New(x.addon)
+        m.score, m.downloads, m.touched, m.pending, m.why, m.page, m.idle = x.score, x.downloads, x.touched, x.pending, x.why, x.page, DaysSince(x.touched)
+        m.unsure = x.pending == nil
+    end
+    for _, t in ipairs(ns.Tasks()) do
+        local a = t.addon or "?"
+        local m = info[a] or (#mods == 0 and New(a)) or nil
+        if m then
+            local s = ns.State(t).status
+            if s == "failed" then m.failed = m.failed + 1
+            elseif not s then
+                m.tests = m.tests + 1
+                local b = ns.Blocking(t)
+                if b == "bug" then m.retests = m.retests + 1 elseif b then m.blockers = m.blockers + 1 end
+            end
+        end
+    end
+    for _, f in ipairs(ns.Features()) do
+        local m = info[f.addon] -- without a board: a feature that isn't released is what waits
+        if m and m.pending == nil and IN_FLIGHT[f.status] then m.pending = true end
+    end
+    for _, b in ipairs(ns.Backlog()) do local m = info[b.addon]; if m then m.ideas = m.ideas + 1 end end
+    return info
+end
+function ns.NextStep(m)
+    for i, s in ipairs(ns.NEXT_STEPS) do if s.has(m) then return s, i end end
+    return { key = "none", title = "-", color = "888888" }, #ns.NEXT_STEPS + 1
+end
+
+-- ---- a mod's lists ----
+-- Which lists a mod is in: the ones you ticked in game (ModTodoDB.prioGroups), else the ones in groups.json
+-- (ModTodoTasks.groups, written by tools/groups.js), else the automatic ones. Your pick in game is dropped
+-- once the file says the same; tools/harvest.js lists the ones it doesn't have yet.
+--   ModTodoDB.prioGroups = { AddonA = { keys = { "testing" } or nil (automatic), auto = "testing,backlog", t = time() } }
+local function Known(keys)
+    local out, seen = {}, {}
+    for _, k in ipairs(keys or {}) do seen[k] = true end
+    for _, g in ipairs(ns.MOD_LISTS) do if seen[g.key] then out[#out + 1] = g.key end end -- in the lists' order
+    return #out > 0 and out or nil
+end
+local function Same(a, b) return table.concat(a or {}, ",") == table.concat(b or {}, ",") end
+local function Has(keys, key)
+    for _, k in ipairs(keys or {}) do if k == key then return true end end
+    return false
+end
+local function FileLists(addon) return Known(((ModTodoTasks and ModTodoTasks.groups) or {})[addon]) end
+
+-- A mod's lists now, its automatic ones, and whether they were chosen. m: its ns.ModInfo entry (nil: not yours).
+function ns.ListsOf(addon, m)
+    if m == nil then m = ns.ModInfo()[addon] end
+    local auto = {}
+    for _, g in ipairs(ns.MOD_LISTS) do
+        if g.on or (g.key == "old" and (not m or m.unsure or ns.NextStep(m).old)) then auto[#auto + 1] = g.key end
+    end
+    local yours, file = ModTodoDB.prioGroups or {}, FileLists(addon)
+    local pick = yours[addon]
+    local keys = pick and Known(pick.keys)
+    if pick and (Same(keys, file) or (pick.keys and not keys)) then yours[addon], pick = nil, nil end -- the file caught up, or the list is gone
+    keys = keys or (not pick and file) or nil
+    return keys or auto, auto, keys ~= nil
+end
+-- Your pick for a mod: a list of keys, or nil for automatic.
+function ns.SetLists(addon, keys)
+    local _, auto = ns.ListsOf(addon)
+    keys = Known(keys)
+    local file = FileLists(addon)
+    ModTodoDB.prioGroups = ModTodoDB.prioGroups or {}
+    if Same(keys, file) or (not file and (not keys or Same(keys, auto))) then ModTodoDB.prioGroups[addon] = nil
+    else ModTodoDB.prioGroups[addon] = { keys = keys, auto = table.concat(auto, ","), t = time() } end
+    local what = keys and table.concat(keys, ", ") or "automatic"
+    ns.Log("basic", ns.ModTitle(addon) .. ": lists " .. what)
+    ns.Beacon("lists " .. addon .. ": " .. what)
+end
+-- In or out of one list. A mod always keeps at least one: false if this was its last.
+function ns.ToggleList(addon, key)
+    local keys, out = ns.ListsOf(addon), {}
+    for _, k in ipairs(keys) do if k ~= key then out[#out + 1] = k end end
+    if #out == #keys then out[#out + 1] = key elseif #out == 0 then return false end
+    ns.SetLists(addon, out)
+    return true
+end
+-- Is a mod in this list? A function to ask about many at once.
+function ns.InList(key)
+    local info, memo = ns.ModInfo(), {}
+    return function(addon)
+        if memo[addon] == nil then memo[addon] = Has(ns.ListsOf(addon, info[addon] or false), key) end
+        return memo[addon]
+    end
+end
+-- Does a test stay quiet for now? It does when it blocks nothing and its mod has something better to do, or
+-- you took the mod out of Testing. Never quiet: a level you or the checklist raised to P2 or higher, a check
+-- whose first part is done, and a test queued as a rare chance. You can always click one in the Testing tab.
+function ns.QuietCheck()
+    local old, testing = ns.InList("old"), ns.InList("testing")
+    return function(task)
+        if ns.Blocking(task) or task.rare or ns.Level(task, "task") <= 2 or ns.Part(task) == "b" then return false end
+        local a = task.addon or "?"
+        return not (testing(a) and old(a))
+    end
+end
+
+-- ---- your order ----
+-- Your corrections: ModTodoDB.prioNudge = { AddonA = { by = points, t = time() } }, halving every week.
+function ns.Nudge(addon)
+    local n = (ModTodoDB.prioNudge or {})[addon]
+    if not n then return 0 end
+    local by = n.by * 0.5 ^ (math.max(0, time() - n.t) / NUDGE_HALF)
+    if math.abs(by) < 1 then ModTodoDB.prioNudge[addon] = nil; return 0 end
+    return by
+end
+local function Corrected(addon)
+    local m = ns.Predicted(addon)
+    return m and m.score + ns.Nudge(addon) or nil
 end
 
 -- Your order rebuilt from a list (the listed mods first, the rest after in their old place).
@@ -46,213 +218,79 @@ local function SetOrder(list)
     p.order = out
 end
 
-local function Value(addon, key, pos)
-    if key == "order" then return pos[addon] end
-    if key == "title" then return ns.ModTitle(addon):lower() end
-    local m = ns.Predicted(addon)
-    if key == "touched" then return m and m.touched or "" end
-    return m and m[key] or -1
+-- The mods the window lists: yours, in your order. Other people's addons are only in the Testing tab.
+function ns.PrioMine()
+    local info, out = ns.ModInfo(), {}
+    for _, a in ipairs(ns.PrioAddons()) do if info[a] then out[#out + 1] = a end end
+    return out, info
 end
 
 -- The mods as the view shows them: your order, or sorted by a column (ties keep your order).
 function ns.PrioView(key, desc)
-    local list, pos = ns.PrioAddons(), {}
+    local list, info = ns.PrioMine()
+    local pos = {}
     for i, a in ipairs(list) do pos[a] = i end
     key = key or view.key
     if desc == nil then desc = view.desc end
-    if key == "order" and not desc then return list end
+    if key == "order" and not desc then return list, info end
+    local value = {}
+    for _, a in ipairs(list) do
+        local m = info[a]
+        if key == "order" then value[a] = pos[a]
+        elseif key == "title" then value[a] = ns.ModTitle(a):lower()
+        elseif key == "step" then value[a] = select(2, ns.NextStep(m))
+        elseif key == "why" then value[a] = m.why and m.why:lower() or "~" -- no reason: last
+        elseif key == "corrected" then value[a] = Corrected(a) or -1000
+        else value[a] = m[key] or -1000 end
+    end
     table.sort(list, function(x, y)
-        local vx, vy = Value(x, key, pos), Value(y, key, pos)
-        if vx ~= vy then if desc then return vx > vy end return vx < vy end
+        if value[x] ~= value[y] then if desc then return value[x] > value[y] end return value[x] < value[y] end
         return pos[x] < pos[y]
     end)
-    return list
+    return list, info
 end
 
--- Each day's starting point: the predicted order, highest score first; mods without a score keep their
--- place after them. Nothing changes without predictions.
+-- Each day's starting point: the scores with your corrections, highest first; mods without a score keep
+-- their place after them. Nothing changes without scores.
 function ns.ApplyPredicted()
-    local list = ns.PrioView("score", true)
+    local list = ns.PrioView("corrected", true)
     if not ns.Predicted(list[1] or "") then return false end
     SetOrder(list)
     return true
 end
 
--- Places from the predicted order, among this client's mods (only those with a prediction).
-local function PredictedRanks()
-    local out = {}
-    for i, a in ipairs(ns.PrioView("score", true)) do if ns.Predicted(a) then out[a] = i end end
-    return out
-end
-
--- ---- groups: yours to change ----
--- THE PLACE TO EDIT. These four are a starting point: you, or your coding agent, can rename them, change
--- their rules, or add and remove rows to match how you work. They show in this order; a mod goes into the
--- first group whose `has` says yes, and into the last group if none does. That's only its automatic group:
--- drag it, or right-click it, to put it in any others (several at once is fine). See "a mod's own groups".
---   key    names the group in ModTodoDB.prioFold (folded or not); keep it unique
---   title  the heading; tip: its tooltip; fold = true: starts folded
---   has(m) m.addon, m.title, m.mine (in the task list's mods, so you develop it), m.tests (open tests),
---          m.inFlight (a feature in an open pull request, not released, Alpha or Beta), m.shipped (a released
---          feature), and for a mod with a prediction m.score, m.downloads, m.touched ("YYYY-MM-DD")
--- For example, a group of mods people actually use:
---   { key = "popular", title = "Popular", tip = "50 downloads or more.", has = function(m) return (m.downloads or 0) >= 50 end },
-ns.PRIO_GROUPS = {
-    { key = "dev", title = "In development", has = function(m) return m.mine and (m.inFlight or not m.shipped) end,
-        tip = "Your mods with a feature on the way: an open pull request, not released yet, Alpha or Beta. A mod with nothing released yet is here too." },
-    { key = "debt", title = "Testing debt", has = function(m) return m.mine and m.tests > 0 end,
-        tip = "Your mods with every feature released, and tests still open." },
-    { key = "clear", title = "Nothing to test", fold = true, has = function(m) return m.mine end,
-        tip = "Your mods with every feature released and no open tests." },
-    { key = "others", title = "Other people's addons", fold = true, has = function() return true end,
-        tip = "Addons that aren't yours, with tests queued." },
-}
-local IN_FLIGHT = { indev = true, dev = true, alpha = true, beta = true }
-
--- ---- a mod's own groups ----
--- Where a mod sits: the groups you gave it in game (ModTodoDB.prioGroups), else the ones in groups.json
--- (ModTodoTasks.groups, written by tools/groups.js), else the first rule that fits. Your pick in game is
--- dropped once the file says the same; tools/harvest.js lists the ones it doesn't have yet.
---   ModTodoDB.prioGroups = { AddonA = { keys = { "dev", "debt" } or nil (automatic), auto = "dev", t = time() } }
-local function Known(keys)
-    local out, seen = {}, {}
-    for _, k in ipairs(keys or {}) do seen[k] = true end
-    for _, g in ipairs(ns.PRIO_GROUPS) do if seen[g.key] then out[#out + 1] = g.key end end -- in the groups' order
-    return #out > 0 and out or nil
-end
-local function Same(a, b) return table.concat(a or {}, ",") == table.concat(b or {}, ",") end
-local function Has(keys, key)
-    for _, k in ipairs(keys or {}) do if k == key then return true end end
-    return false
-end
-local function FileGroups(addon) return Known(((ModTodoTasks and ModTodoTasks.groups) or {})[addon]) end
-
--- For these mods: { addon = group keys }, { addon = open tests }, { addon = its automatic group },
--- { addon = true when you or the file chose }.
-local function GroupOf(list)
-    local info, tests, out, auto, chosen = {}, {}, {}, {}, {}
-    for _, a in ipairs(list) do info[a] = { addon = a, title = ns.ModTitle(a), tests = 0 } end
-    local mods = (ModTodoTasks and ModTodoTasks.mods) or {}
-    for _, m in ipairs(mods) do
-        local i = info[m.addon]
-        if i then i.mine, i.score, i.downloads, i.touched = true, m.score, m.downloads, m.touched end
-    end
-    for _, f in ipairs(ns.Features()) do
-        local i = info[f.addon]
-        if i and IN_FLIGHT[f.status] then i.inFlight = true elseif i and f.status == "released" then i.shipped = true end
-    end
-    for _, t in ipairs(ns.Tasks()) do
-        local i = info[t.addon or ""]
-        if i and ns.State(t).status ~= "done" then i.tests = i.tests + 1 end
-    end
-    local yours = ModTodoDB.prioGroups or {}
-    for _, a in ipairs(list) do
-        local m = info[a]
-        tests[a] = m.tests
-        if #mods == 0 then m.mine, m.shipped = true, true end -- a hand-made task list without mods: all yours
-        auto[a] = ns.PRIO_GROUPS[#ns.PRIO_GROUPS].key
-        for _, g in ipairs(ns.PRIO_GROUPS) do if g.has(m) then auto[a] = g.key; break end end
-        local file, pick = FileGroups(a), yours[a]
-        local keys = pick and Known(pick.keys)
-        if pick and Same(keys, file) then yours[a], pick = nil, nil end -- the file caught up
-        keys = keys or (not pick and file) or nil
-        out[a], chosen[a] = keys or { auto[a] }, keys ~= nil
-    end
-    return out, tests, auto, chosen
-end
--- A mod's groups now, its automatic one, and whether they were chosen.
-function ns.GroupsOf(addon)
-    local member, _, auto, chosen = GroupOf({ addon })
-    return member[addon], auto[addon], chosen[addon]
-end
-
--- Your pick for a mod: a list of group keys, or nil for automatic.
-function ns.SetGroups(addon, keys)
-    local _, auto = ns.GroupsOf(addon)
-    keys = Known(keys)
-    local file = FileGroups(addon)
-    ModTodoDB.prioGroups = ModTodoDB.prioGroups or {}
-    if Same(keys, file) or (not file and (not keys or Same(keys, { auto }))) then ModTodoDB.prioGroups[addon] = nil
-    else ModTodoDB.prioGroups[addon] = { keys = keys, auto = auto, t = time() } end
-    local what = keys and table.concat(keys, ", ") or "automatic"
-    ns.Log("basic", ns.ModTitle(addon) .. ": groups " .. what)
-    ns.Beacon("groups " .. addon .. ": " .. what)
-end
--- In or out of one group. A mod always keeps at least one: false if this was its last.
-function ns.ToggleGroup(addon, key)
-    local keys, out = ns.GroupsOf(addon), {}
-    for _, k in ipairs(keys) do if k ~= key then out[#out + 1] = k end end
-    if #out == #keys then out[#out + 1] = key elseif #out == 0 then return false end
-    ns.SetGroups(addon, out)
-    return true
-end
-
--- The view in groups, empty ones left out: { { key, title, tip, folded, mods = { addon, ... }, tests = n } },
--- then GroupOf's tables. A mod in two groups is listed in both.
-function ns.PrioGroups(list)
-    list = list or ns.PrioView()
-    local member, tests, auto, chosen = GroupOf(list)
-    local out, fold = {}, ModTodoDB.prioFold or {}
-    for _, g in ipairs(ns.PRIO_GROUPS) do
-        local e = { key = g.key, title = g.title, tip = g.tip, mods = {}, tests = 0, folded = g.fold or false }
-        if fold[g.key] ~= nil then e.folded = fold[g.key] end
-        for _, a in ipairs(list) do
-            if Has(member[a], g.key) then e.mods[#e.mods + 1] = a; e.tests = e.tests + (tests[a] or 0) end
-        end
-        if #e.mods > 0 then out[#out + 1] = e end
-    end
-    return out, tests, member, auto, chosen
-end
-
--- Past the next mod of a group (its first, if not given), up (-1) or down (+1) your order; false at the end.
-function ns.MoveInGroup(addon, delta, key)
-    local list = ns.PrioAddons()
-    local member, from = GroupOf(list), nil
+-- You put a mod at this place: in the order, and as a correction that lands it between its neighbours'
+-- scores on the days after. False when it's already there or past an end.
+function ns.PlaceMod(addon, to)
+    local list, from = ns.PrioMine(), nil
     for i, a in ipairs(list) do if a == addon then from = i end end
-    if not from then return false end
-    key = key or member[addon][1]
-    local to = from + delta
-    while list[to] and not Has(member[list[to]], key) do to = to + delta end
-    if not list[to] then return false end
+    if not from or to == from or to < 1 or to > #list then return false end
     table.insert(list, to, table.remove(list, from))
     SetOrder(list)
+    local m = ns.Predicted(addon)
+    local above, below = list[to - 1] and Corrected(list[to - 1]), list[to + 1] and Corrected(list[to + 1])
+    if m and (above or below) then
+        local at = above and below and (above + below) / 2 or (above and above - 1) or below + 1
+        ModTodoDB.prioNudge = ModTodoDB.prioNudge or {}
+        ModTodoDB.prioNudge[addon] = { by = at - m.score, t = time() }
+    end
     return true
+end
+local function PlaceOf(addon)
+    for i, a in ipairs((ns.PrioMine())) do if a == addon then return i end end
 end
 
 -- ---- dragging a mod ----
--- Where a drop lands, from the lines shown ({ key, addon or nil for a heading }) and how far down the list
--- it is: the group, the mod it goes after (nil: first in the group), the line above it, and whether it's on
--- a heading.
-function ns.PrioDropAt(lines, offset)
-    if #lines == 0 then return nil end
-    local function Clamp(i) return math.max(1, math.min(#lines, i)) end
-    local on = Clamp(math.floor(offset / ROW) + 1)
-    if not lines[on].addon then return lines[on].key, nil, on, true end
-    local above = Clamp(math.floor(offset / ROW + 0.5))
-    return lines[above].key, lines[above].addon, above, false
-end
-
--- Drop a mod dragged from one group: into another, it leaves the first. Between two mods it also takes that
--- place in your order; on another group's heading, its place stays. Returns whether your order was touched.
-function ns.DropMod(addon, from, to, after, onHeading)
-    if from ~= to then
-        local keys = { to }
-        for _, k in ipairs((ns.GroupsOf(addon))) do if k ~= from then keys[#keys + 1] = k end end
-        ns.SetGroups(addon, keys)
-        if onHeading then return false end
-    end
-    if after == addon then return false end
-    local list = ns.PrioAddons()
-    local member = GroupOf(list)
-    for i, a in ipairs(list) do if a == addon then table.remove(list, i); break end end
-    for i, a in ipairs(list) do
-        if (after and a == after) or (not after and Has(member[a], to)) then
-            table.insert(list, after and i + 1 or i, addon)
-            SetOrder(list)
-            return true
-        end
-    end
-    return false -- nothing else in the group
+-- Where a drop lands, from how far down the list it is: the number of lines above it.
+function ns.PrioDropAt(count, offset) return math.max(0, math.min(count, math.floor(offset / ROW + 0.5))) end
+-- Drop a mod below this many of the lines shown (shown: their addons). Dropping takes the place in your order
+-- next to the mod it lands by.
+function ns.DropMod(addon, shown, line)
+    local above, below = shown[line], shown[line + 1]
+    if above == addon or below == addon then return false end
+    local from = PlaceOf(addon)
+    local to = above and PlaceOf(above) + 1 or PlaceOf(below)
+    return ns.PlaceMod(addon, to > from and to - 1 or to)
 end
 
 local Layout
@@ -268,7 +306,7 @@ end
 -- An arrow moves a mod in your order, so the view goes back to your order to show it.
 local function Move(row, delta)
     view.key, view.desc = "order", false
-    ns.MoveInGroup(row.addon, delta, row.group)
+    ns.PlaceMod(row.addon, PlaceOf(row.addon) + delta)
     Layout()
 end
 
@@ -280,8 +318,8 @@ local function StopDrag(drop)
     drag = nil
     if ghost then ghost:Hide() end
     if win and win.marker then win.marker:Hide() end
-    if d and drop and d.to and win:IsMouseOver() then
-        if ns.DropMod(d.addon, d.from, d.to, d.after, d.onHeading) then view.key, view.desc = "order", false end
+    if d and drop and d.line and win:IsMouseOver() then
+        if ns.DropMod(d.addon, win.lines, d.line) then view.key, view.desc = "order", false end
         Layout()
     end
 end
@@ -296,10 +334,9 @@ local function DragUpdate(_, elapsed)
     if by ~= 0 then
         win.scroll:SetVerticalScroll(math.max(0, math.min(win.scroll:GetVerticalScrollRange(), win.scroll:GetVerticalScroll() + by * 300 * elapsed)))
     end
-    local line
-    drag.to, drag.after, line, drag.onHeading = ns.PrioDropAt(win.lines, win.content:GetTop() - math.max(bottom, math.min(top, y)))
-    win.marker:SetShown(line ~= nil and win:IsMouseOver())
-    if line then win.marker:ClearAllPoints(); win.marker:SetPoint("TOPLEFT", 0, 1 - line * ROW) end
+    drag.line = ns.PrioDropAt(#win.lines, win.content:GetTop() - math.max(bottom, math.min(top, y)))
+    win.marker:SetShown(win:IsMouseOver())
+    win.marker:ClearAllPoints(); win.marker:SetPoint("TOPLEFT", 0, 1 - drag.line * ROW)
 end
 local function StartDrag(row)
     GameTooltip:Hide()
@@ -309,41 +346,38 @@ local function StartDrag(row)
         ghost.label = ghost:CreateFontString(nil, "OVERLAY", "GameFontNormal"); ghost.label:SetPoint("LEFT")
         ghost:SetScript("OnUpdate", DragUpdate)
     end
-    drag = { addon = row.addon, from = row.group }
+    drag = { addon = row.addon }
     ghost.label:SetText(ns.ModTitle(row.addon))
     ghost:Show()
 end
 
--- Right-click: tick the groups a mod belongs in, one or several, or go back to the automatic one.
-local groupMenu
-function ns.GroupMenu(addon)
-    if not groupMenu then groupMenu = CreateFrame("Frame", "ModTodoGroupMenu", UIParent, "UIDropDownMenuTemplate") end
-    UIDropDownMenu_Initialize(groupMenu, function()
-        local keys, auto, chosen = ns.GroupsOf(addon)
+-- Right-click: which lists a mod is in, one or several, or back to the automatic ones.
+local listMenu
+function ns.ListMenu(addon)
+    if not listMenu then listMenu = CreateFrame("Frame", "ModTodoListMenu", UIParent, "UIDropDownMenuTemplate") end
+    UIDropDownMenu_Initialize(listMenu, function()
+        local keys, _, chosen = ns.ListsOf(addon)
         local function Add(t)
             local info = UIDropDownMenu_CreateInfo()
             for k, v in pairs(t) do info[k] = v end
             UIDropDownMenu_AddButton(info)
         end
         Add({ text = ns.ModTitle(addon), isTitle = true, notCheckable = true })
-        local autoTitle
-        for _, g in ipairs(ns.PRIO_GROUPS) do
-            if g.key == auto then autoTitle = g.title end
+        for _, g in ipairs(ns.MOD_LISTS) do
             local on = Has(keys, g.key)
             Add({ text = g.title, isNotRadio = true, checked = on, disabled = on and #keys == 1, -- it keeps at least one
-                func = function() ns.ToggleGroup(addon, g.key); Layout() end })
+                func = function() ns.ToggleList(addon, g.key); Layout() end })
         end
-        Add({ text = "Automatic (" .. autoTitle .. ")", notCheckable = true, disabled = not chosen,
-            func = function() ns.SetGroups(addon, nil); Layout() end })
+        Add({ text = "Automatic", notCheckable = true, disabled = not chosen, func = function() ns.SetLists(addon, nil); Layout() end })
     end, "MENU")
-    ToggleDropDownMenu(1, nil, groupMenu, "cursor", 0, 0)
+    ToggleDropDownMenu(1, nil, listMenu, "cursor", 0, 0)
 end
 
 local function Row(i)
     local r = rows[i]
     if r then return r end
     r = CreateFrame("Frame", nil, win.content)
-    r:SetSize(W - 2 * PAD - 24, ROW)
+    r:SetSize(ns.WIN_W - 2 * PAD - 24, ROW); r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
     r.cells, r.x = {}, 0
     for k, c in ipairs(COLS) do
         local fs = r:CreateFontString(nil, "OVERLAY", k == 1 and "GameFontNormal" or "GameFontHighlight")
@@ -357,11 +391,12 @@ local function Row(i)
     r.down:SetScript("OnClick", function() Move(r, 1) end)
     r.urgent:SetScript("OnClick", function() ns.SetUrgent(r.addon); Layout() end)
     r:EnableMouse(true)
-    r.glow = r:CreateTexture(nil, "BACKGROUND"); r.glow:SetAllPoints(); r.glow:SetColorTexture(1, 1, 1, 0.07); r.glow:Hide()
+    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints(); r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.06 or 0.02)
+    r.glow = r:CreateTexture(nil, "BORDER"); r.glow:SetAllPoints(); r.glow:SetColorTexture(1, 1, 1, 0.07); r.glow:Hide()
     r:RegisterForDrag("LeftButton")
     r:SetScript("OnDragStart", StartDrag)
     r:SetScript("OnDragStop", function() StopDrag(true) end)
-    r:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then ns.GroupMenu(self.addon) end end)
+    r:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then ns.ListMenu(self.addon) end end)
     r:SetScript("OnEnter", function(self)
         self.glow:Show()
         if not self.tip or drag then return end
@@ -372,37 +407,11 @@ local function Row(i)
     return r
 end
 
--- A group's heading: click it to fold or unfold.
-local function Heading(i)
-    local h = headings[i]
-    if h then return h end
-    h = CreateFrame("Button", nil, win.content)
-    h:SetSize(W - 2 * PAD - 24, ROW)
-    h.bg = h:CreateTexture(nil, "BACKGROUND"); h.bg:SetAllPoints(); h.bg:SetColorTexture(1, 1, 1, 0.08)
-    h.sign = h:CreateTexture(nil, "ARTWORK"); h.sign:SetSize(16, 16); h.sign:SetPoint("LEFT", 2, 0)
-    h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    h.label = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    h.label:SetPoint("LEFT", 24, 0); h.label:SetJustifyH("LEFT")
-    h:SetScript("OnClick", function(self)
-        ModTodoDB.prioFold = ModTodoDB.prioFold or {}
-        ModTodoDB.prioFold[self.group.key] = not self.group.folded
-        Layout()
-    end)
-    h:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.group.tip, 1, 1, 1, 1, true); GameTooltip:Show()
-    end)
-    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    headings[i] = h
-    return h
-end
-
 local UP, DOWN = " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up:14|t", " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14|t"
 local function Headers()
     for k, b in ipairs(win.heads) do
         local c = COLS[k]
-        local on = c[3] == view.key
-        -- the arrow points the way values grow down the list
-        b.label:SetText(c[1] .. (on and ((view.desc and c[3] ~= "order") and DOWN or UP) or ""))
+        b.label:SetText(c[1] .. (c[3] == view.key and (view.desc and DOWN or UP) or "")) -- the way values grow down the list
     end
 end
 
@@ -411,70 +420,55 @@ local function SameOrder(a, b)
     return true
 end
 
+local function Tip(addon, m, step, chosen)
+    local t = { ns.ModTitle(addon), step.title .. ": " .. (step.tip or "") }
+    if m.why then t[#t + 1] = "Why it's here: " .. m.why .. "." end
+    local facts = {}
+    if m.downloads then facts[#facts + 1] = N(m.downloads, "download") end
+    if m.touched then facts[#facts + 1] = "last worked on " .. m.touched end
+    facts[#facts + 1] = N(m.tests, "open test")
+    if m.ideas > 0 then facts[#facts + 1] = N(m.ideas, "backlog item") end
+    t[#t + 1] = table.concat(facts, ", ") .. "."
+    local by = ns.Nudge(addon)
+    if by ~= 0 then t[#t + 1] = string.format("You moved it %s: %+d points now, half that in a week.", by > 0 and "up" or "down", math.floor(by + 0.5)) end
+    if chosen then t[#t + 1] = "* You chose its lists (right-click)." end
+    return table.concat(t, "\n")
+end
+
 Layout = function()
     local p = ModTodoDB.prio
     p.at = time() -- any look at the list counts as having set an order
-    local mine, list = ns.PrioAddons(), ns.PrioView()
+    local mine = ns.PrioMine()
+    local list, info = ns.PrioView()
     local place = {}
     for i, a in ipairs(mine) do place[a] = i end
     Headers()
-    local ranks = PredictedRanks()
-    local groups, tests, member, auto, chosen = ns.PrioGroups(list)
-    local first, last = {}, {} -- each group's ends in your order: no arrow past them
-    for _, a in ipairs(mine) do for _, g in ipairs(member[a]) do first[g] = first[g] or a; last[g] = a end end
-    win.lines = {}
-    local line, used = 0, 0
-    local function Place(f, key, addon) win.lines[line + 1] = { key = key, addon = addon }; f:SetPoint("TOPLEFT", 0, -line * ROW); f:Show(); line = line + 1 end
-    local function Mod(addon, key)
-        used = used + 1
-        local r = Row(used)
-        r.addon, r.group = addon, key
-        local n = tests[addon] or 0
-        local stale = ns.StaleDays and ns.StaleDays(addon)
-        local extra = {}
-        if n > 0 then extra[#extra + 1] = string.format("%d test%s", n, n == 1 and "" or "s") end
-        if stale then extra[#extra + 1] = string.format("waiting %d day%s", stale, stale == 1 and "" or "s") end
-        local rank = ranks[addon]
-        local far = rank and math.abs(rank - place[addon]) >= FAR
-        if far then extra[#extra + 1] = "predicted #" .. rank end
-        local m = ns.Predicted(addon)
-        local v = { place[addon] .. ".", ns.ModTitle(addon) .. (chosen[addon] and "|cffffd200*|r" or "") .. (#extra > 0 and ("  |cff888888(" .. table.concat(extra, ", ") .. ")|r") or ""),
-            m and string.format("%.1f", m.score) or "-", m and m.downloads and tostring(m.downloads) or "-", m and m.touched or "-" }
+    for i, addon in ipairs(list) do
+        local r, m = Row(i), info[addon]
+        local step = ns.NextStep(m)
+        local _, _, chosen = ns.ListsOf(addon, m)
+        local n = step.count and step.count(m)
+        r.addon = addon
+        local v = { place[addon] .. ".", ns.ModTitle(addon) .. (chosen and "|cffffd200*|r" or ""),
+            "|cff" .. step.color .. step.title .. "|r" .. (n and ("  |cffaaaaaa" .. n .. "|r") or ""),
+            m.score and string.format("%.0f", m.score) or "-", "|cffaaaaaa" .. (m.why or "-") .. "|r" }
         for k, fs in ipairs(r.cells) do fs:SetText(v[k]) end
-        local tips = {}
-        if chosen[addon] then
-            for _, g in ipairs(ns.PRIO_GROUPS) do
-                if g.key == auto[addon] then tips[#tips + 1] = "* You chose this mod's groups. Automatic: " .. g.title .. "." end
-            end
-        end
-        tips[#tips + 1] = far and string.format("You placed this %d places from its prediction (#%d). Your order teaches the predictions.",
-            math.abs(rank - place[addon]), rank) or nil
-        r.tip = tips[1] and table.concat(tips, "\n") or nil
+        r.tip = Tip(addon, m, step, chosen)
         r.urgent:SetText(p.urgent == addon and "|cffff5555Urgent|r" or "Urgent")
-        if r.up.SetEnabled then r.up:SetEnabled(first[key] ~= addon); r.down:SetEnabled(last[key] ~= addon) end
-        Place(r, key, addon)
+        if r.up.SetEnabled then r.up:SetEnabled(place[addon] > 1); r.down:SetEnabled(place[addon] < #mine) end
+        r:Show()
     end
-    for i, g in ipairs(groups) do
-        local h = Heading(i)
-        h.group = g
-        h.sign:SetTexture(g.folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-        h.label:SetText(string.format("%s  |cff888888%d mod%s, %d test%s|r", g.title, #g.mods, #g.mods == 1 and "" or "s", g.tests, g.tests == 1 and "" or "s")
-            .. (g.folded and p.urgent and Has(member[p.urgent], g.key) and ("  |cffff5555Urgent: " .. ns.ModTitle(p.urgent) .. "|r") or ""))
-        Place(h, g.key)
-        if not g.folded then for _, a in ipairs(g.mods) do Mod(a, g.key) end end
-    end
-    for i = used + 1, #rows do rows[i]:Hide() end
-    for i = #groups + 1, #headings do headings[i]:Hide() end
+    for i = #list + 1, #rows do rows[i]:Hide() end
+    win.lines = list
     win.empty:SetShown(#list == 0)
     win.apply:SetShown(not SameOrder(list, mine))
-    win.content:SetHeight(math.max(1, line) * ROW)
-    win:SetHeight(TOP + math.min(SHOWN, math.max(1, line)) * ROW + 44)
+    win.content:SetHeight(math.max(1, #list) * ROW)
 end
 
 local function Build()
     win = CreateFrame("Frame", "ModTodoPriority", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    win:SetSize(W, 120)
-    win:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+    win:SetSize(ns.WIN_W, ns.WIN_H)
+    win:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     win:SetFrameStrata("DIALOG")
     win:SetClampedToScreen(true)
     win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
@@ -482,10 +476,10 @@ local function Build()
     win:SetScript("OnDragStop", win.StopMovingOrSizing)
     win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-    win:SetBackdropColor(0.05, 0.06, 0.08, 0.95)
+    win:SetBackdropColor(0.05, 0.06, 0.08, 0.96)
     win:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
     tinsert(UISpecialFrames, "ModTodoPriority") -- Esc closes it
-    ns.TitleWithLogo(win, "Which mods ship next?", PAD, -8)
+    ns.TitleWithLogo(win, "Priorities", PAD, -8)
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     win.heads = {}
@@ -497,8 +491,7 @@ local function Build()
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         b.label:SetPoint("LEFT", 0, 0); b.label:SetWidth(c[2] - 4); b.label:SetJustifyH("LEFT"); b.label:SetWordWrap(false)
         b:SetScript("OnClick", function()
-            if view.key == c[3] then view.desc = not view.desc
-            else view.key, view.desc = c[3], c[3] ~= "order" and c[3] ~= "title" end
+            if view.key == c[3] then view.desc = not view.desc else view.key, view.desc = c[3], c[3] == "score" end
             Layout()
         end)
         b:SetScript("OnEnter", function(self)
@@ -511,11 +504,11 @@ local function Build()
         win.heads[k], x = b, x + c[2]
     end
     win.scroll = CreateFrame("ScrollFrame", "ModTodoPriorityScroll", win, "UIPanelScrollFrameTemplate")
-    win.scroll:SetPoint("TOPLEFT", PAD, -TOP); win.scroll:SetPoint("BOTTOMRIGHT", -PAD - 24, 44)
-    win.content = CreateFrame("Frame", nil, win.scroll); win.content:SetSize(W - 2 * PAD - 24, ROW)
+    win.scroll:SetPoint("TOPLEFT", PAD, -TOP); win.scroll:SetPoint("BOTTOMRIGHT", -PAD - 24, 40)
+    win.content = CreateFrame("Frame", nil, win.scroll); win.content:SetSize(ns.WIN_W - 2 * PAD - 24, ROW)
     win.scroll:SetScrollChild(win.content)
     win.marker = CreateFrame("Frame", nil, win.content) -- where a dragged mod lands
-    win.marker:SetSize(W - 2 * PAD - 24, 2); win.marker:SetFrameLevel(win.content:GetFrameLevel() + 10); win.marker:Hide()
+    win.marker:SetSize(ns.WIN_W - 2 * PAD - 24, 2); win.marker:SetFrameLevel(win.content:GetFrameLevel() + 10); win.marker:Hide()
     win.marker.line = win.marker:CreateTexture(nil, "OVERLAY"); win.marker.line:SetAllPoints(); win.marker.line:SetColorTexture(1, 0.82, 0, 1)
     win:SetScript("OnHide", function() StopDrag(false) end)
     win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
@@ -527,7 +520,10 @@ local function Build()
     win.done = done
     local apply = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     apply:SetSize(136, 22); apply:SetPoint("RIGHT", done, "LEFT", -6, 0); apply:SetText("Replace my order")
-    apply:SetScript("OnClick", function() SetOrder(ns.PrioView()); view.key, view.desc = "order", false; Layout() end)
+    apply:SetScript("OnClick", function()
+        SetOrder((ns.PrioView())); ModTodoDB.prioNudge = nil
+        view.key, view.desc = "order", false; Layout()
+    end)
     apply:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(ns.PrioApplyTip(), 1, 1, 1, 1, true); GameTooltip:Show()
     end)
@@ -535,7 +531,8 @@ local function Build()
     win.apply = apply
     local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", PAD, 16)
-    hint:SetText("Drag a mod to move it. Right-click it to pick its groups.")
+    hint:SetText("A guess. Drag a mod to correct it. Right-click it to choose its lists.")
+    ns.AddTabs(win, function() return "priority" end)
 end
 
 -- The button only shows while a column sorts the list: it overwrites your own order, so it says with what.
@@ -550,9 +547,10 @@ function ns.ShowPriority(trigger)
     local p = ModTodoDB.prio or {}
     ModTodoDB.prio = p
     p.order = p.order or {}
-    -- a new day starts from the predictions; an order you set today stays
-    if p.day ~= Today() then ns.ApplyPredicted() end
-    p.day = Today()
+    -- a new day, or a new kind of score, starts from the scores; an order you set today stays
+    local scored = ModTodoTasks and ModTodoTasks.scored
+    if p.day ~= Today() or p.scored ~= scored then ns.ApplyPredicted() end
+    p.day, p.scored = Today(), scored
     view.key, view.desc = "order", false
     Layout()
     win.scroll:SetVerticalScroll(0)
@@ -562,12 +560,11 @@ end
 
 ns.On("PLAYER_REGEN_DISABLED", function() if win then win:Hide() end end) -- asked again tomorrow, or /mtd priority
 
-ns.commands.priority = { help = "order your mods for the next rollout", fn = function() ns.ShowPriority("manual") end }
+ns.commands.priority = { help = "your mods in priority order, each with its next step", fn = function() ns.ShowPriority("manual") end }
 
 -- for the tests
 function ns.PrioViewKey() return view.key .. " " .. (view.desc and "desc" or "asc") end
 function ns.PrioHeads() return win and win.heads end
-function ns.PrioHeadings() return headings end
 function ns.PrioRows() return rows end
 function ns.PrioApply() return win and win.apply end
 

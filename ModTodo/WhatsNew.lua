@@ -6,8 +6,9 @@ local _, ns = ...
 -- Highlights, newest first: at most three short lines per version, from its changelog's Added bullets.
 ns.WhatsNew = {
     { v = "1.1.0",
-        "/mtd priority: your mods in groups that fold, in a shorter window that scrolls.",
-        "Drag a mod to reorder it or change its group; right-click it to put it in several.",
+        "/mtd priority: your mods in priority order, each with its next step. Drag to correct.",
+        "Testing, Backlog, Features and Totals are now tabs of the same window.",
+        "Old tests stay quiet while a mod has a release to finish.",
     },
     { v = "1.0.0",
         "Tests from your mods' checklists, offered at quiet moments while you play.",
