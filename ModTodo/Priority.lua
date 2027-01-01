@@ -4,16 +4,18 @@
 -- requests and the mod's downloads), unless you already set one today. The order you save is what
 -- priority.js learns from. Columns show the score, downloads and last touched; clicking one sorts the view
 -- only, and "Use this order" copies a sorted view into your order.
+-- The mods sit in groups that fold (ns.PrioGroups), in a list that scrolls, so the window keeps its size.
 local _, ns = ...
 
 local ASK_HOUR = 12 -- not before noon, local time
-local W, ROW, PAD, TOP = 640, 24, 12, 58
+local W, ROW, PAD, TOP = 664, 24, 12, 58
+local SHOWN = 14 -- lines before the list scrolls
 local FAR = 3 -- a mod you moved this many places from its prediction says so
 -- { header, width, sort key }; the first click on a column sorts best first (highest score, most
 -- downloads, most recently touched), the next reverses it
 local COLS = { { "#", 26, "order" }, { "Mod", 252, "title" }, { "Score", 56, "score" }, { "Downloads", 76, "downloads" },
     { "Last touched", 96, "touched" } }
-local win, rows = nil, {}
+local win, rows, headings = nil, {}, {}
 local view = { key = "score", desc = true }
 
 local function Today() return date("%Y-%m-%d") end
@@ -76,10 +78,70 @@ function ns.ApplyPredicted()
     return true
 end
 
--- Places from the predicted order, among this client's mods (nil without a prediction).
-local function PredictedRank(addon)
-    if not ns.Predicted(addon) then return nil end
-    for i, a in ipairs(ns.PrioView("score", true)) do if a == addon then return i end end
+-- Places from the predicted order, among this client's mods (only those with a prediction).
+local function PredictedRanks()
+    local out = {}
+    for i, a in ipairs(ns.PrioView("score", true)) do if ns.Predicted(a) then out[a] = i end end
+    return out
+end
+
+-- ---- groups ----
+-- Found from the data, nothing to set up: your mods (the task list's mods) with a feature that isn't fully
+-- released, or nothing released yet, are in development; the rest of yours have tests left or don't; an
+-- addon that only has tests queued is someone else's. fold: starts folded.
+local GROUPS = {
+    { key = "dev", title = "In development", tip = "Your mods with a feature on the way: an open pull request, not released yet, Alpha or Beta. A mod with nothing released yet is here too." },
+    { key = "debt", title = "Testing debt", tip = "Your mods with every feature released, and tests still open." },
+    { key = "clear", title = "Nothing to test", fold = true, tip = "Your mods with every feature released and no open tests." },
+    { key = "others", title = "Other people's addons", fold = true, tip = "Addons that aren't yours, with tests queued." },
+}
+local IN_FLIGHT = { indev = true, dev = true, alpha = true, beta = true }
+
+-- { addon = group key }, and { addon = open tests }, for these mods.
+local function GroupOf(list)
+    local mine, anyMine, flight, shipped, tests, out = {}, false, {}, {}, {}, {}
+    for _, m in ipairs((ModTodoTasks and ModTodoTasks.mods) or {}) do mine[m.addon] = true; anyMine = true end
+    for _, f in ipairs(ns.Features()) do
+        if IN_FLIGHT[f.status] then flight[f.addon] = true elseif f.status == "released" then shipped[f.addon] = true end
+    end
+    for _, t in ipairs(ns.Tasks()) do
+        if t.addon and ns.State(t).status ~= "done" then tests[t.addon] = (tests[t.addon] or 0) + 1 end
+    end
+    for _, a in ipairs(list) do
+        if anyMine and not mine[a] then out[a] = "others"
+        elseif anyMine and (flight[a] or not shipped[a]) then out[a] = "dev"
+        else out[a] = tests[a] and "debt" or "clear" end
+    end
+    return out, tests
+end
+
+-- The view in groups, empty ones left out: { { key, title, tip, folded, mods = { addon, ... }, tests = n } }
+function ns.PrioGroups(list)
+    list = list or ns.PrioView()
+    local group, tests = GroupOf(list)
+    local out, fold = {}, ModTodoDB.prioFold or {}
+    for _, g in ipairs(GROUPS) do
+        local e = { key = g.key, title = g.title, tip = g.tip, mods = {}, tests = 0, folded = g.fold or false }
+        if fold[g.key] ~= nil then e.folded = fold[g.key] end
+        for _, a in ipairs(list) do
+            if group[a] == g.key then e.mods[#e.mods + 1] = a; e.tests = e.tests + (tests[a] or 0) end
+        end
+        if #e.mods > 0 then out[#out + 1] = e end
+    end
+    return out, tests, group
+end
+
+-- Past the next mod of its own group, up (-1) or down (+1) your order; false at the group's end.
+function ns.MoveInGroup(addon, delta)
+    local list = ns.PrioAddons()
+    local group, from = GroupOf(list), nil
+    for i, a in ipairs(list) do if a == addon then from = i end end
+    local to = from and from + delta
+    while to and list[to] and group[list[to]] ~= group[addon] do to = to + delta end
+    if not to or not list[to] then return false end
+    table.insert(list, to, table.remove(list, from))
+    SetOrder(list)
+    return true
 end
 
 local Layout
@@ -95,15 +157,15 @@ end
 -- An arrow moves a mod in your order, so the view goes back to your order to show it.
 local function Move(addon, delta)
     view.key, view.desc = "order", false
-    ns.MoveAddon(addon, delta)
+    ns.MoveInGroup(addon, delta)
     Layout()
 end
 
 local function Row(i)
     local r = rows[i]
     if r then return r end
-    r = CreateFrame("Frame", nil, win)
-    r:SetSize(W - 2 * PAD, ROW)
+    r = CreateFrame("Frame", nil, win.content)
+    r:SetSize(W - 2 * PAD - 24, ROW)
     r.cells, r.x = {}, 0
     for k, c in ipairs(COLS) do
         local fs = r:CreateFontString(nil, "OVERLAY", k == 1 and "GameFontNormal" or "GameFontHighlight")
@@ -124,6 +186,30 @@ local function Row(i)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     rows[i] = r
     return r
+end
+
+-- A group's heading: click it to fold or unfold.
+local function Heading(i)
+    local h = headings[i]
+    if h then return h end
+    h = CreateFrame("Button", nil, win.content)
+    h:SetSize(W - 2 * PAD - 24, ROW)
+    h.bg = h:CreateTexture(nil, "BACKGROUND"); h.bg:SetAllPoints(); h.bg:SetColorTexture(1, 1, 1, 0.08)
+    h.sign = h:CreateTexture(nil, "ARTWORK"); h.sign:SetSize(16, 16); h.sign:SetPoint("LEFT", 2, 0)
+    h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    h.label = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h.label:SetPoint("LEFT", 24, 0); h.label:SetJustifyH("LEFT")
+    h:SetScript("OnClick", function(self)
+        ModTodoDB.prioFold = ModTodoDB.prioFold or {}
+        ModTodoDB.prioFold[self.group.key] = not self.group.folded
+        Layout()
+    end)
+    h:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.group.tip, 1, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    headings[i] = h
+    return h
 end
 
 local UP, DOWN = " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up:14|t", " |TInterface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up:14|t"
@@ -148,16 +234,22 @@ Layout = function()
     local place = {}
     for i, a in ipairs(mine) do place[a] = i end
     Headers()
-    for i, addon in ipairs(list) do
-        local r = Row(i)
+    local ranks = PredictedRanks()
+    local groups, tests, groupOf = ns.PrioGroups(list)
+    local first, last = {}, {} -- each group's ends in your order: no arrow past them
+    for _, a in ipairs(mine) do local g = groupOf[a]; first[g] = first[g] or a; last[g] = a end
+    local line, used = 0, 0
+    local function Place(f) f:SetPoint("TOPLEFT", 0, -line * ROW); f:Show(); line = line + 1 end
+    local function Mod(addon)
+        used = used + 1
+        local r = Row(used)
         r.addon = addon
-        r:SetPoint("TOPLEFT", PAD, -TOP - (i - 1) * ROW)
-        local n = ns.OpenCount(addon)
+        local n = tests[addon] or 0
         local stale = ns.StaleDays and ns.StaleDays(addon)
         local extra = {}
         if n > 0 then extra[#extra + 1] = string.format("%d test%s", n, n == 1 and "" or "s") end
         if stale then extra[#extra + 1] = string.format("waiting %d day%s", stale, stale == 1 and "" or "s") end
-        local rank = PredictedRank(addon)
+        local rank = ranks[addon]
         local far = rank and math.abs(rank - place[addon]) >= FAR
         if far then extra[#extra + 1] = "predicted #" .. rank end
         local m = ns.Predicted(addon)
@@ -166,15 +258,26 @@ Layout = function()
         for k, fs in ipairs(r.cells) do fs:SetText(v[k]) end
         r.tip = far and string.format("You placed this %d places from its prediction (#%d). Your order teaches the predictions.",
             math.abs(rank - place[addon]), rank) or nil
-        local urgent = p.urgent == addon
-        r.urgent:SetText(urgent and "|cffff5555Urgent|r" or "Urgent")
-        if r.up.SetEnabled then r.up:SetEnabled(place[addon] > 1); r.down:SetEnabled(place[addon] < #mine) end
-        r:Show()
+        r.urgent:SetText(p.urgent == addon and "|cffff5555Urgent|r" or "Urgent")
+        local g = groupOf[addon]
+        if r.up.SetEnabled then r.up:SetEnabled(first[g] ~= addon); r.down:SetEnabled(last[g] ~= addon) end
+        Place(r)
     end
-    for i = #list + 1, #rows do rows[i]:Hide() end
+    for i, g in ipairs(groups) do
+        local h = Heading(i)
+        h.group = g
+        h.sign:SetTexture(g.folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+        h.label:SetText(string.format("%s  |cff888888%d mod%s, %d test%s|r", g.title, #g.mods, #g.mods == 1 and "" or "s", g.tests, g.tests == 1 and "" or "s")
+            .. (g.folded and p.urgent and groupOf[p.urgent] == g.key and ("  |cffff5555Urgent: " .. ns.ModTitle(p.urgent) .. "|r") or ""))
+        Place(h)
+        if not g.folded then for _, a in ipairs(g.mods) do Mod(a) end end
+    end
+    for i = used + 1, #rows do rows[i]:Hide() end
+    for i = #groups + 1, #headings do headings[i]:Hide() end
     win.empty:SetShown(#list == 0)
     win.apply:SetShown(not SameOrder(list, mine))
-    win:SetHeight(TOP + math.max(1, #list) * ROW + 44)
+    win.content:SetHeight(math.max(1, line) * ROW)
+    win:SetHeight(TOP + math.min(SHOWN, math.max(1, line)) * ROW + 44)
 end
 
 local function Build()
@@ -218,6 +321,10 @@ local function Build()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         win.heads[k], x = b, x + c[2]
     end
+    win.scroll = CreateFrame("ScrollFrame", "ModTodoPriorityScroll", win, "UIPanelScrollFrameTemplate")
+    win.scroll:SetPoint("TOPLEFT", PAD, -TOP); win.scroll:SetPoint("BOTTOMRIGHT", -PAD - 24, 44)
+    win.content = CreateFrame("Frame", nil, win.scroll); win.content:SetSize(W - 2 * PAD - 24, ROW)
+    win.scroll:SetScrollChild(win.content)
     win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     win.empty:SetPoint("TOPLEFT", PAD, -TOP - 4)
     win.empty:SetText("No mods found: run tools/build-tasks.js.")
@@ -248,6 +355,7 @@ function ns.ShowPriority(trigger)
     p.day = Today()
     view.key, view.desc = "score", true
     Layout()
+    win.scroll:SetVerticalScroll(0)
     win:Show()
     ns.Log("basic", "mod priorities (" .. (trigger or "manual") .. ")")
 end
@@ -259,6 +367,8 @@ ns.commands.priority = { help = "order your mods for the next rollout", fn = fun
 -- for the tests
 function ns.PrioViewKey() return view.key .. " " .. (view.desc and "desc" or "asc") end
 function ns.PrioHeads() return win and win.heads end
+function ns.PrioHeadings() return headings end
+function ns.PrioRows() return rows end
 function ns.PrioApply() return win and win.apply end
 
 -- ---- play days: the release bar is 3 days played with a Beta installed ----

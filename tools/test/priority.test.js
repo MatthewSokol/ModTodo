@@ -112,3 +112,43 @@ test("without predictions the day keeps your last order", () => {
   g.lua(`ModTodoDB.prio = { order = { "AddonB", "AddonA" }, at = 1, day = "2000-01-01" }; NS.ShowPriority("daily")`);
   assert.strictEqual(g.lua(`return table.concat(NS.PrioAddons(), ",")`), "AddonB,AddonA");
 });
+
+test("mods sit in groups that fold, and the arrows move a mod within its group", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, mods = {
+    { addon = "Dev1", title = "Dev1" }, { addon = "Debt1", title = "Debt1" }, { addon = "Dev2", title = "Dev2" },
+    { addon = "Debt2", title = "Debt2" }, { addon = "Clear", title = "Clear" }, { addon = "New", title = "New" } },
+    features = {
+      { addon = "Dev1", name = "a", status = "released", at = 1 }, { addon = "Dev1", name = "b", status = "indev", at = 1 },
+      { addon = "Dev2", name = "c", status = "beta", at = 1 }, { addon = "Debt1", name = "d", status = "released", at = 1 },
+      { addon = "Debt2", name = "e", status = "released", at = 1 }, { addon = "Clear", name = "f", status = "released", at = 1 } },
+    tasks = {
+      { id = "Debt1/1", addon = "Debt1", step = "1", rev = "r", added = 1, text = "x" },
+      { id = "Debt2/1", addon = "Debt2", step = "1", rev = "r", added = 1, text = "x" },
+      { id = "Theirs/1", addon = "Theirs", step = "1", rev = "r", added = 1, text = "x" } } }` });
+  g.lua(`ModTodoDB.prio = { order = { "Dev1", "Debt1", "Dev2", "Debt2", "Clear", "New", "Theirs" }, at = 1, day = "2000-01-01" }
+    function groups() local t = {} for _, e in ipairs(NS.PrioGroups()) do
+      t[#t + 1] = e.key .. (e.folded and "-" or "+") .. e.tests .. ":" .. table.concat(e.mods, ",") end return table.concat(t, " ") end
+    function order() return table.concat(NS.PrioAddons(), ",") end
+    function visible() local n = 0 for _, r in ipairs(NS.PrioRows()) do if r:IsShown() then n = n + 1 end end return n end
+    NS.ShowPriority("manual")`);
+  assert.strictEqual(g.lua(`return groups()`), "dev+0:Dev1,Dev2,New debt+2:Debt1,Debt2 clear-0:Clear others-1:Theirs");
+  assert.strictEqual(g.lua(`return visible()`), "5", "folded groups show only their heading");
+  g.lua(`NS.PrioHeadings()[1].scripts.OnClick(NS.PrioHeadings()[1])`);
+  assert.strictEqual(g.lua(`return visible()`), "2");
+  assert.strictEqual(g.lua(`return tostring(ModTodoDB.prioFold.dev)`), "true", "remembered");
+  g.lua(`NS.PrioHeadings()[1].scripts.OnClick(NS.PrioHeadings()[1])`);
+  assert.strictEqual(g.lua(`return visible()`), "5");
+  // Dev2 goes up past Dev1, not just past the Testing debt mod between them
+  assert.strictEqual(g.lua(`return tostring(NS.MoveInGroup("Dev2", -1)) .. " " .. order()`), "true Dev2,Dev1,Debt1,Debt2,Clear,New,Theirs");
+  assert.strictEqual(g.lua(`return tostring(NS.MoveInGroup("Dev2", -1))`), "false", "already first in its group");
+  assert.strictEqual(g.lua(`return tostring(NS.MoveInGroup("Dev1", 1)) .. " " .. order()`), "true Dev2,Debt1,Debt2,Clear,New,Dev1,Theirs");
+  assert.strictEqual(g.lua(`return tostring(NS.MoveInGroup("Theirs", 1))`), "false");
+});
+
+test("the priority window stops growing and scrolls with many mods", () => {
+  const mods = Array.from({ length: 45 }, (_, i) => `{ addon = "M${i}", title = "M${i}" }`).join(",");
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, mods = { ${mods} }, tasks = {} }` });
+  g.lua(`NS.ShowPriority("manual")`);
+  assert.ok(g.lua(`return NS.PriorityFrame():GetHeight()`) < 500);
+  assert.strictEqual(g.lua(`return #NS.PrioRows()`), "45");
+});
