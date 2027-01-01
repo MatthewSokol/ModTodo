@@ -12,7 +12,13 @@ All notable changes to Mod Todo are listed here. Versions follow [SemVer](https:
 ### Changed
 
 - **Shorter priority window:** the list scrolls after 14 lines instead of growing down the whole screen.
+- **Logo:** every Mod Todo window has its icon in the upper left corner.
 - **Described as what it is, a template:** the README says Mod Todo is made to be reshaped, and where to start.
+
+### Fixed
+
+- **Tests window:** the Offered column no longer runs past the window's edge and under the scroll bar.
+- **Mod names:** the Tests window and popups show a mod's title ("Sample Bags") from the start, not its folder name until you had opened the priority window.
 
 ## [1.0.3] - 2026-12-31
 

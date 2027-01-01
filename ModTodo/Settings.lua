@@ -53,9 +53,7 @@ local function Build()
     tinsert(UISpecialFrames, "ModTodoSettings") -- Esc closes it
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 0, 0)
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -14)
-    title:SetText("Mod Todo settings")
+    local title = ns.TitleWithLogo(frame, "Mod Todo settings", 14, -10, "GameFontNormalLarge", 24)
 
     local y = -48
     local function Label(text)

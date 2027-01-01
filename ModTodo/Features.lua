@@ -8,7 +8,7 @@
 -- The lists come from tools/features.js, through Tasks.lua.
 local _, ns = ...
 
-local W, H, ROW, PAD, TOP = 780, 480, 22, 12, 68
+local W, H, ROW, PAD, TOP = 792, 480, 22, 12, 68
 local BG = { backlog = { 0.72, 0.72, 0.76 }, indev = { 0.55, 0.75, 1 }, dev = { 1, 0.6, 0.6 }, alpha = { 1, 0.75, 0.5 },
     beta = { 1, 0.9, 0.5 }, released = { 0.6, 0.9, 0.6 } }
 local LABEL = { backlog = "Backlog", indev = "In development", dev = "Not released", alpha = "Alpha", beta = "Beta", released = "Released" }
@@ -364,9 +364,7 @@ local function Build()
     win:SetBackdropColor(0.05, 0.06, 0.08, 0.96)
     win:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
     tinsert(UISpecialFrames, "ModTodoFeatures") -- Esc closes it
-    local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", PAD, -12)
-    title:SetText("Your mods' features: what's waiting")
+    ns.TitleWithLogo(win, "Your mods' features: what's waiting", PAD, -8)
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     local cb = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")

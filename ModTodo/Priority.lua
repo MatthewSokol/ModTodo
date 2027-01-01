@@ -314,9 +314,7 @@ local function Build()
     win:SetBackdropColor(0.05, 0.06, 0.08, 0.95)
     win:SetBackdropBorderColor(0.55, 0.6, 0.7, 1)
     tinsert(UISpecialFrames, "ModTodoPriority") -- Esc closes it
-    local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", PAD, -12)
-    title:SetText("Which mods ship next?")
+    ns.TitleWithLogo(win, "Which mods ship next?", PAD, -8)
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
     win.heads = {}

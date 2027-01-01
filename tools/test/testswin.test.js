@@ -58,3 +58,12 @@ test("the demo shows made-up rows, marked DEMO, and offers nothing", () => {
   g.lua(`NS.TestsWindow().rows[1].scripts.OnClick(NS.TestsWindow().rows[1])`);
   assert.strictEqual(g.lua(`return tostring(NS.popup)`), "nil");
 });
+
+test("the columns fit inside the list, the logo is in the corner, and mods show their titles at once", () => {
+  const g = load({ tasks: `ModTodoTasks = { generated = 1, mods = { { addon = "SampleBags", title = "Sample Bags" } },
+    tasks = { { id = "S/1", addon = "SampleBags", step = "1", rev = "r", added = 1, text = "x" } } }` });
+  g.lua(`wow.loaded.SampleBags = true; NS.ShowTests()`);
+  assert.strictEqual(g.lua(`local w = 6 for _, c in ipairs(NS.TestsColumns()) do w = w + c[2] end return tostring(w <= NS.TestsWindow().content:GetWidth())`), "true");
+  assert.strictEqual(g.lua(`return NS.TestRows(false)[1].mod`), "Sample Bags");
+  assert.strictEqual(g.lua(`return type(NS.TestsWindow().logo)`), "table");
+});
