@@ -48,6 +48,7 @@ Each mod keeps its tests in its own checklist file, one row per test:
 | List what's queued | `node tools/queue.js list [--addon X]` |
 | After you tick or delete rows | `node tools/checklists.js sync` |
 | After you play (logout or /reload saves) | `node tools/harvest.js --addon X`: answers, and what to write back to each row |
+| See or set which groups your mods sit in | `node tools/groups.js`; `set --addon X --groups dev,debt`; `auto --addon X`; `accept` writes in the moves you made in game |
 | Is a Beta ready to promote? | `node tools/ready.js [--addon X]` |
 | Refresh the feature list | `node tools/features.js` (reads CHANGELOG.md, BACKLOG.md and GitHub releases), `--print` to show it |
 | Rebuild Tasks.lua by hand | `node tools/build-tasks.js [--tasks-only]` |
