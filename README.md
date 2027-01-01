@@ -8,6 +8,16 @@ Built for WoW Forever (interface 16001) and Classic Era (11509).
 
 Mod Todo has two halves. The addon offers your tests in game. Node tools on your computer turn your mods' checklists into tests and read your answers back. Start with [docs/tools.md](docs/tools.md), and try it on the sample mod in [examples/SampleMod](examples/SampleMod).
 
+## A template, made to be reshaped
+
+Most addons are like macOS or Windows: finished, and the same for everyone. Mod Todo is closer to Linux. It works as it comes, but it's really a starting point for your own test setup, and you or your AI coding agent are expected to open it up and change it.
+
+- **The mod groups** in the daily priority window (in development, testing debt, nothing to test, other people's addons) are only defaults. They're one small table, `ns.PRIO_GROUPS` in [ModTodo/Priority.lua](ModTodo/Priority.lua): each row is a name and a rule. Ask your agent for something like "group my mods by downloads" or "add a group for mods I haven't touched in a month".
+- **Your folders and checklist names** go in `modtodo.config.json` ([docs/tools.md](docs/tools.md)).
+- **Everything else** is plain Lua and Node, with no build step and tests in `tools/test` that tell you or your agent when a change breaks something.
+
+Make your changes in your own clone or fork and copy its `ModTodo` folder into the game. An addon manager's update replaces edits made only in the game's folder.
+
 ## Screenshots
 
 All from the demo tour (`/mtd demo`): the mods and tests are made up.

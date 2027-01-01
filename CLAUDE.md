@@ -6,6 +6,8 @@ WoW addon (Forever 16001 and Classic Era 11509): an in-game to-do list of tests 
 
 **Demo tour and What's new:** `/mtd demo` and the welcome and What's new popups (the user chose this on 2026-12-21). The demo shows made-up sample tasks only.
 
+**A template, not a finished product** (the user, 2027-01-01: "a linux to most mods macos/windows"): keep the parts people will want to change, such as `ns.PRIO_GROUPS` in `Priority.lua`, in one small commented table that an agent can edit, and say in the README where they are.
+
 ## Workflow
 
 Follow the `wow-mod-dev` skill after every edit. Pipeline: `.devroutine/pipeline.json`, run with the dev-routine skill. Self-tests: `/mtd test`. Chat logging: `/mtd log basic` (the user's default).
