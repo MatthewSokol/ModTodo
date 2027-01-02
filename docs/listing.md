@@ -30,3 +30,8 @@ docs/logo.png
 
 ## Description
 README.md
+
+To paste on CurseForge: docs/curseforge-description.md (the README without its icon, images at their CurseForge addresses)
+
+## Relations
+LagLens (1888231): Optional Dependency

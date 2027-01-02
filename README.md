@@ -27,6 +27,10 @@ To wire it up, add a few lines like these to your agent's instructions file (`CL
 
 Every command is listed in [docs/tools.md](https://github.com/MatthewSokol/ModTodo/blob/main/docs/tools.md).
 
+## A template to make your own
+
+Mod Todo is closer to a template than a finished product. It works as it is, but every developer tests differently, so it's meant to be reshaped: clone the [GitHub repo](https://github.com/MatthewSokol/ModTodo) (MIT license), set your own folders and checklist file names in `modtodo.config.json`, and have your coding agent change the parts that don't fit how you work.
+
 ## What makes Mod Todo different
 
 Test checklists usually live in a file you read before a release, and the rows that need a mailbox, a dungeon or a level 20 warrior wait until you set that up on purpose. Mod Todo turns addon testing into something that happens while you play: it watches where you are and what you open, and offers the test that fits that moment, never in combat and never asking for a reload. It learns when you're busy, puts tests that block a release first, and writes your answers where your tools can read them.
@@ -81,8 +85,11 @@ New here? Type `/mtd demo` for a two-minute tour with made-up tests: it shows th
 | `/mtd demo` | A tour of Mod Todo with made-up tests (`next`, `back`, `off`, or a step: `tests`, `features`, `priority`, `settings`) |
 | `/mtd whatsnew` | What's new in this version, with Take the tour |
 | `/mtd now` | Show tests that fit right now (also a keybinding) |
+| `/mtd tasks` | Every open test in a window; click one to take it now |
 | `/mtd list` | List open tasks and whether each fits right now |
 | `/mtd status` | When the next popup is due, the learned batch size, and counts |
+| `/mtd features` | Your mods' features and where each stands, with Backlog and Totals tabs |
+| `/mtd moments` | What it learned about when you're busy (`reset` forgets it) |
 | `/mtd priority` | Order your mods for the next rollout (also asked once a day, starting from the predicted order, and a button in settings) |
 | `/mtd settings` or `/mtd options` | Settings |
 | `/mtd log off\|basic\|verbose` | Chat logging |
@@ -92,7 +99,7 @@ New here? Type `/mtd demo` for a two-minute tour with made-up tests: it shows th
 
 ## For helpers
 
-Install the zip you were sent; it includes the tasks. (A zip from the GitHub releases page has an empty task list: fill it with `tools/build-tasks.js`.) After playing, either send the `WTF\Account\YOUR_ACCOUNT\SavedVariables\ModTodo.lua` file, or type `/mtd export` and paste the text.
+Install the zip you were sent; it includes the tasks. (A zip from CurseForge or the GitHub releases page has an empty task list: fill it with `tools/build-tasks.js`.) After playing, either send the `WTF\Account\YOUR_ACCOUNT\SavedVariables\ModTodo.lua` file, or type `/mtd export` and paste the text.
 
 ## Support
 
