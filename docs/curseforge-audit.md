@@ -29,3 +29,19 @@ Every change made to this project's CurseForge pages through the browser: the pl
 - **Approved:** row 6.1 ticked and Proceed clicked, 00:40:57 UTC; the row hash matched the page. In chat: "Ticked, proceed".
 - **Done:** saved at 00:41:43 UTC. The server copy has the nine headings in order, the new section, the code block identical to the README's, both GitHub doc links, the CurseForge link, 3 images, the 12-row command table and the nested list. The editor showed the old text in CurseForge's own Markdown style (`*   ` bullets), as expected.
 - **Review:** row 1.6 on "Mod Todo CurseForge check".
+
+## 2027-01-02: description and LagLens relation (project 1893177)
+
+- **Plan:** https://claude.ai/artifact/Hp4FHbjW3ToXEqqi8jtrjb, rows 1.1, 1.2, 1.3:
+  - 1.1 replace the description
+  - 1.2 LagLens (1888231) as an Optional Dependency by default
+  - 1.3 the same on file 1.0.0 (10514272)
+- **Approved:** every row ticked and "Proceed with UI driven update" clicked 2027-01-02 02:15:52 UTC; what was ticked matched each row.
+- **Backup:** `docs/curseforge-backup/2027-01-02/`: description, summary, relations and newest files, read 02:16:59 UTC, before any change.
+- **Done (project id and sign-in checked first):**
+  - 1.1 description saved and read back 02:18:06 UTC: 2158 words the same as `docs/curseforge-description.md` at 649bd80, 10 headings, 3 pictures, no missing links.
+  - 1.2 saved and read back 02:19:01 UTC.
+  - 1.3 submitted and read back 02:20:45 UTC; name, Release type and game versions unchanged. Submitting the form re-saved its notes as HTML instead of Markdown; the words are unchanged.
+- **Not done:** nothing.
+- **Public pages:** at 02:32 UTC, signed out, the description matched word for word and the relations page listed the new ones.
+- **Validation:** https://claude.ai/artifact/PixM95DRUgK2aeUt25GbRp, section 1, pending the user's check.
