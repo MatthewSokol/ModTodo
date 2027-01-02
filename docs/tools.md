@@ -57,6 +57,19 @@ Every change to the queue rewrites `ModTodo/Tasks.lua`, in the repo and in each 
 
 Each tool's first lines (`tools/*.js`) list all its options.
 
-## 4. Building a release
+## 4. Wiring your coding agent
+
+Add lines like these to each addon repo's agent instructions (`CLAUDE.md`, `AGENTS.md` or your editor's rules), with `~/code/ModTodo` changed to where you cloned Mod Todo, so the agent queues tests and reads your answers itself:
+
+```markdown
+## In-game tests (Mod Todo)
+
+- When a change adds rows to this addon's test checklist, queue the ones I can try while playing:
+  node ~/code/ModTodo/tools/queue.js add --addon ADDON_FOLDER --step ROW_ID --text "what to try, in one sentence" [--need frame=mail]
+- After I play, run node ~/code/ModTodo/tools/harvest.js --addon ADDON_FOLDER and write each answer back to its row: tick it, or file what failed.
+- Then run node ~/code/ModTodo/tools/checklists.js sync.
+```
+
+## 5. Building a release
 
 `node tools/package.js [version]` writes `dist/ModTodo-<version>.zip`. It holds the addon with an empty `Tasks.lua`, so nobody's own tests or mod list ship in it.
